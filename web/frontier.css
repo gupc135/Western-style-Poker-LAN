@@ -1,0 +1,333 @@
+/* Sunset at the frontier. Keep theme overrides separate from table geometry. */
+:root {
+  --trail-ink:#0d1823;
+  --trail-cream:#ffedcf;
+  --trail-gold:#ffc069;
+  --trail-edge:rgba(247,198,119,.32);
+  --sign-type:"STZhongsong","Songti SC",SimSun,"Noto Serif CJK SC",serif;
+}
+#start-menu-overlay {
+  display:block; padding:0; color:var(--trail-cream);
+  background:#0b1725; isolation:isolate; overscroll-behavior:contain;
+}
+#start-menu-overlay .start-menu-backdrop,
+#app-splash {
+  position:fixed; inset:0;
+  background:linear-gradient(90deg,rgba(4,14,26,.65),rgba(7,18,30,.5) 28%,transparent 64%),
+    url("art/frontier.png") 76% center/cover no-repeat;
+}
+#start-menu-overlay .start-menu-backdrop {z-index:-1; filter:none; animation:none}
+#app-splash .splash-ambient {background:#0a1526aa}
+#app-splash .splash-card {background:none; border:0; box-shadow:none}
+.trail-menu {
+  width:clamp(380px,34vw,555px); margin-left:max(7vw,env(safe-area-inset-left));
+  min-height:100%; display:flex; flex-direction:column; justify-content:center;
+  gap:14px; padding:74px 0 60px;
+}
+.trail-brand {text-align:center;margin-bottom:clamp(6px,3vh,38px);text-shadow:0 2px 10px #081321;}
+.trail-kicker {
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  font:bold clamp(12px,1.05vw,18px)/1.2 Georgia,serif; letter-spacing:.24em;
+  color:var(--trail-gold);
+}
+.trail-kicker::before,.trail-kicker::after,.trail-suits::before,.trail-suits::after {
+  content:""; height:1px; flex:1; background:linear-gradient(90deg,transparent,#fdb565);
+}
+.trail-kicker::after,.trail-suits::after {transform:rotate(180deg)}
+.trail-brand h1 {
+  font:900 clamp(68px,6vw,98px)/1.3 var(--sign-type); white-space:nowrap;
+  letter-spacing:.045em; padding-left:.045em; color:#ffe9bb;
+  -webkit-text-stroke:.025em currentColor;
+  text-shadow:0 2px #c37332,0 5px #753d24,0 8px 18px #040a13;
+  margin:12px 0 10px;
+}
+.trail-suits {display:flex;align-items:center;justify-content:center;gap:15px;font:20px Georgia;color:#ffe1a9}
+.trail-suits b {color:#f47155}
+.trail-suits::before,.trail-suits::after {max-width:23%}
+.trail-menu button {
+  color:inherit; font-family:inherit; background:none; border:0; cursor:pointer;
+  transition:transform .16s,background-color .16s,color .16s,filter .16s;
+}
+.trail-menu .trail-action,.trail-games button {
+  display:flex; align-items:center; justify-content:center; gap:10px; min-width:0;
+  border:1px solid #c49962; border-radius:6px; background:#111e2de6;
+  box-shadow:inset 0 0 0 3px #101a25,inset 0 0 0 4px #c28d532e,0 4px 12px #0509104d;
+  font-size:17px; font-weight:700; letter-spacing:.06em; min-height:60px;
+}
+.trail-menu .trail-action {
+  display:grid; grid-template-columns:36px 1fr 36px; padding:0 6%;
+  min-height:70px; font-size:21px; letter-spacing:.1em; border-radius:9px;
+}
+.trail-action svg {width:29px;height:29px;fill:none;stroke:var(--trail-gold);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.trail-action span:last-child {justify-self:end;font:32px/1 Georgia;color:var(--trail-gold)}
+.trail-menu .trail-play {
+  background:linear-gradient(165deg,#ffdb8e,#f5ae52 80%); color:#341e17;
+  border:1px solid #ffe1a1; box-shadow:inset 0 0 0 4px #ffc771,inset 0 0 0 5px #975425ad,0 4px #904b2a,0 8px 24px #070e19a1;
+}
+.trail-play svg {stroke:currentColor}
+.trail-play span:last-child {color:inherit}
+.trail-save-hint {font-size:13px;line-height:1.6;color:#ead9bf;margin:0 0 16px}
+#start-menu-overlay:not(.show-solo) .trail-solo,.show-solo .trail-menu>:not(.trail-solo) {display:none}
+.trail-solo .start-more-list {display:block; overflow:visible;max-height:none;margin:0;padding:0}
+.trail-solo #solo-back {font-size:15px;line-height:44px;color:var(--trail-gold)}
+.trail-solo h2 {font:900 36px/1.4 var(--sign-type);margin:0 0 20px;letter-spacing:.1em}
+.trail-games {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.trail-games button {position:relative;align-items:flex-start;flex-direction:column;padding:13px 4px 13px 25%;gap:4px;font-size:16px}
+.trail-games b {position:absolute;left:9%;font:24px Georgia;color:#ffca74}
+.trail-games button:nth-child(even) b {color:#fc8369}
+.trail-games small {font-size:12px;font-weight:400;color:#d7c7b6}
+@media(hover:hover) {
+  .trail-menu button:hover {transform:translateY(-2px);filter:brightness(1.16)}
+  .trail-menu .trail-action:not(.trail-play):hover,.trail-games button:hover {background:#223448}
+}
+.trail-menu button:active {transform:translateY(2px)}
+#start-menu-overlay button:focus-visible,.pf-dialog button:focus-visible {outline:2px solid white;outline-offset:3px}
+@media(max-aspect-ratio: 6/5) {
+  .trail-menu {width:min(88vw,440px);margin:auto;justify-content:flex-end;padding:32vh 0 max(5vh,env(safe-area-inset-bottom));gap:11px}
+  #start-menu-overlay .start-menu-backdrop {
+    background:linear-gradient(0deg,#091523 5%,#091523dd 35%,#09152322 65%,transparent 90%),
+      url("art/frontier.png") 90% 0/auto 70% no-repeat;
+  }
+  .trail-brand h1 {font-size:min(15vw,78px);margin:7px 0}
+  .trail-brand {margin-bottom:6px}
+  .trail-menu .trail-action {font-size:19px;min-height:61px}
+  .show-solo .trail-menu {padding-top:75px}
+}
+@media (max-height:550px) and (orientation:landscape) {
+  .trail-menu {padding:14px 0; margin-left:max(5vw,env(safe-area-inset-left));width:clamp(300px,42vw,388px); gap:7px}
+  .trail-brand {margin-bottom:3px}
+  .trail-brand h1 {font-size:clamp(48px,6.8vw,63px);margin:4px 0}
+  .trail-suits {font-size:14px}
+  .trail-menu .trail-action {min-height:50px;font-size:17px}
+  .trail-save-hint {margin-bottom:8px;font-size:12px}
+  .trail-solo h2 {display:none}
+  .trail-games {gap:6px}
+  .trail-games button {min-height:53px;padding-block:7px;font-size:14px}
+}
+
+/* Saloon lighting on the lobby, game frame and account sheets */
+body {background:linear-gradient(#0813209e,#070b12e8), url("art/saloon.png") center/cover fixed #09121c}
+body .top-bar,body .controls-bar {
+  background:linear-gradient(110deg,#101c28f5,#171920fa);border-color:var(--trail-edge);
+  border-radius:12px;box-shadow:0 5px 18px #050b1360;
+}
+.casino-app .top-bar {gap:8px;padding-block:8px}
+.top-bar .mode-switch {background:#060f18a6;border-color:#e2c79040}
+.top-bar .mode-btn.active,.pf-tab.active {background:linear-gradient(#ffd892,#efaa51);color:#231808}
+.top-bar .stat-box,.top-bar .icon-btn {background:#ffffff09;border-color:#f4c98536}
+.top-bar .brand-title,.top-bar .stat-value {color:#ffd58b}
+#tavern-open-btn {max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lan-access-code-row.hidden,#lan-room-tavern-banner.hidden,.casino-app.in-lobby .controls-bar {display:none!important}
+.in-lobby #lan-holdem-table {visibility:hidden}
+.in-lobby #lan-lobby-overlay {
+  background:transparent;inset:0;backdrop-filter:none;padding:5px 0 10px;border-radius:0;
+  overscroll-behavior:contain;
+}
+.in-lobby .lan-card,.pf-overlay .pf-dialog {
+  background:linear-gradient(130deg,#192634fa,#101923fa 55%,#131b25fc);
+  border:1px solid var(--trail-edge);box-shadow:0 16px 54px #040912a1;
+  color:#ffefd6;
+}
+.in-lobby .lan-card {width:min(950px,100%);padding:16px 20px;gap:10px;border-radius:14px}
+.in-lobby .lan-card-head {padding-bottom:9px}
+.lan-card-title::before,.pf-title::before {content:"✦";color:var(--trail-gold);margin-right:9px}
+.lan-card .lan-card-title,.pf-header .pf-title {font-size:19px;letter-spacing:.06em;color:#ffdb9f}
+.in-lobby .lan-box,.pf-body .pf-card,.pf-body .pf-grid>div,.pf-body .pf-daily-box {
+  background:#eff5ff06; border:1px solid #f2cf9d29; border-radius:10px;
+}
+.in-lobby .lan-box h3,.pf-body .pf-card-title,.pf-body .pf-daily-head {color:#ffce88}
+.in-lobby .lan-field label,.pf-body .pf-hint {color:#c6ced5}
+.in-lobby .lan-input,.in-lobby .lan-select,.pf-body .pf-input {background:#091421; border-color:#9fabba52; border-radius:6px;color:#fff1db}
+.in-lobby .lan-input:focus,.in-lobby .lan-select:focus,.pf-body .pf-input:focus {border-color:#ffc069}
+.in-lobby .lan-avatar-btn.selected {background:#fbb45133;border-color:#fcb565}
+.in-lobby #lan-create-btn,.pf-body .pf-btn.gold,.pf-body .pf-btn.primary {
+  color:#2e1b11; background:linear-gradient(160deg,#ffdb94,#e99b42);border-color:#ffda8b;border-radius:7px;
+}
+.in-lobby #lan-join-btn,.pf-body .pf-btn.emerald {background:linear-gradient(150deg,#287f73,#17574c);border:1px solid #64b6a0;color:#f0fffa}
+.in-lobby .lan-box {gap:8px}
+.table-options {font-size:13px;color:#f4c687}
+.table-options summary {padding:5px 0;cursor:pointer}
+.table-options[open]>.lan-inline-grid {margin:4px 0 8px}
+.in-lobby .lan-tavern-banner {
+  background:linear-gradient(90deg,#071423ed,#13131b88),url("art/saloon.png") center 40%/cover;
+  border-left:5px solid var(--host-sign,#d5995a); border-bottom:4px solid var(--host-felt,#205747);
+  min-height:68px; padding:10px 14px;text-shadow:0 2px 4px #090907;
+}
+.pf-overlay {background:#050e19bb;backdrop-filter:blur(7px)}
+.pf-overlay .pf-dialog {width:min(870px,100%);max-height: min(94dvh,960px);border-radius:14px}
+.pf-dialog .pf-header {background:#172431;border-color:#bac2cd22;padding:13px 18px}
+.pf-dialog .pf-tabs {background:#0e1722;border-color:#bac2cd29;gap:6px}
+.pf-dialog .pf-tab {border-radius:6px;font-weight:600;font-size:14px}
+.pf-dialog .pf-tab.active {color:#261c0e;background:#ffcb7a}
+.pf-dialog .pf-body {overscroll-behavior:contain;scrollbar-color:#927449 #0f1923}
+.pf-body .pf-card {padding:14px}
+.pf-body .pf-daily-box {background:#0a15238f}
+.pf-body .pf-btn:disabled {opacity:.67}
+.pf-dialog .pf-coin-badge {color:#ffcc80}
+.pf-header .pf-user-pill {background:#0b1420a6;color:#fae7c9}
+.pf-body .pf-hint {line-height:1.65}
+.pf-body .pf-btn {min-height:36px}
+.pf-body .pf-row {flex-wrap:wrap}
+.pf-dialog .pf-header-left {min-width:0;overflow-wrap:anywhere}
+#tavern-modal-overlay .pf-dialog {width:min(940px,100%)}
+.tv-welcome {
+  display:grid;place-items:center;min-height:clamp(165px,34vh,340px);
+  background:linear-gradient(transparent 38%,#06111ce8),url("art/saloon.png") center 43% / cover;
+  border-radius:10px;margin-bottom:12px;
+}
+.tv-welcome strong {font:900 clamp(24px,4vw,36px) var(--sign-type);color:#ffe0aa;text-shadow:0 3px 6px #150802;align-self:end;padding:0 12px 22px;text-align:center}
+.pf-body .tv-scene {
+  position:relative;isolation:isolate;overflow:hidden;
+  padding:18px 22px;gap:12px;min-height:clamp(310px,44vh,430px);
+  border:1px solid var(--trail-edge);border-radius:9px;
+  background:linear-gradient(#080f1c2e 30%,transparent 46%,#050911b0),url("art/saloon.png") center 42%/cover;
+  box-shadow:inset 0 0 55px #03080fcc;
+}
+.tv-scene .tv-signboard {
+  align-self:center; position:relative;justify-content:center;
+  max-width:95%;padding:11px 28px;border-radius:3px;text-align:center;
+  border:3px double #f6c583;background:linear-gradient(0deg,#140d09c4,#21150973),repeating-linear-gradient(178deg,#1710071c 0 2px,transparent 3px 7px),var(--tv-sign);
+  box-shadow:0 7px 14px #0d0605a8,inset 0 0 0 3px #31180988;
+}
+.tv-signboard::before,.tv-signboard::after {content:"";position:absolute;height:24px;width:3px;background:#e7b167;bottom:100%;left:10%}
+.tv-signboard::after {left:auto;right:10%}
+.tv-signboard .tv-sign-name {font:900 clamp(21px,2vw,30px)/1.25 var(--sign-type);letter-spacing:.08em;overflow-wrap:anywhere;color:#ffe3ad}
+.tv-signboard .tv-sign-sub {font-size:12px;color:#ffe9c2;margin-top:4px}
+.tv-scene[data-sign="neon_saloon"] .tv-signboard {box-shadow:0 0 24px #f90,inset 0 0 10px #fc8341;text-shadow:0 0 7px #ff9b3c}
+.tv-scene[data-sign="legend_crest"] .tv-sign-name::before {content:"♛ ";color:#ffce66}
+.tv-scene .tv-wall-shelf {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  margin-top:auto; background:none;padding:0;flex-wrap:wrap;
+}
+.tv-scene .tv-wall-tag {
+  border:3px double #d9a15d;box-shadow:0 4px 6px #1c0908a8;transform:rotate(-4deg);
+  padding:9px 12px;text-align:center;background:linear-gradient(#1b0b055c,#140a06ad),var(--tv-wall);
+  font-size:12px;color:#fff2cf;
+}
+.tv-wall-tag b {display:block;font:700 20px/1.2 Georgia;letter-spacing:.04em}
+.tv-scene .tv-badge-slot {background:#0a121bd9;min-height:32px;color:#ffe3b8;cursor:pointer;font-size:12px}
+.tv-scene .tv-badge-slot.filled {background:#55361be6;border-color:#ffcc7a}
+.tv-scene .tv-felt-preview {
+  background:radial-gradient(ellipse,#ffffff10,#060e14a3),var(--tv-felt);
+  border:2px solid #d19356;box-shadow:inset 0 0 0 4px #0a13146e,0 3px 0 4px #321a12;
+  border-radius:50% 50% 12px 12px/42% 42% 12px 12px;padding:19px 7% 11px;
+  color:#fff3d8;text-shadow:0 2px 4px #132016;font-size:14px;
+}
+.tv-scene .tv-felt-preview button {font-size:15px;padding:10px 22px;min-height:42px}
+@media(min-width:980px) and (max-height:840px) {
+  .in-lobby .lan-card {padding:11px 16px;gap:6px}
+  .in-lobby .lan-box {padding:10px 12px;gap:6px}
+  .in-lobby .lan-card-head {padding-bottom:5px}
+  .in-lobby .lan-input,.in-lobby .lan-select {padding-block:6px}
+  .in-lobby .lan-field {gap:3px}
+  .in-lobby #lan-entry-panel>.lan-field:has(.lan-avatar-row){flex-direction:row;align-items:center;gap:12px}
+}
+@media (max-width:660px) {
+  .pf-overlay {padding:6px}
+  .pf-dialog .pf-body {padding:8px}
+  .pf-dialog .pf-header {padding:10px 12px}
+  .pf-dialog .pf-tabs {padding-inline:8px}
+  .pf-dialog .pf-tab {font-size:13px;padding:7px 10px}
+  .pf-body .tv-scene {padding:12px 10px;min-height:340px}
+  .tv-scene .tv-signboard {padding:9px 12px}
+  .tv-scene .tv-wall-shelf {justify-content:center;gap:2px}
+  .tv-scene .tv-badge-row {justify-content:center}
+  .tv-scene .tv-badge-slot {font-size:11px;padding:4px 6px}
+  .tv-scene .tv-felt-preview {justify-content:center;gap:6px;padding:12px 8px 9px;font-size:12px}
+  .tv-scene .tv-felt-preview button {width:92%;padding-block:7px}
+  .in-lobby .lan-card {padding:12px}
+  .in-lobby .lan-split-grid {display:flex; flex-direction:column-reverse}
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .pf-overlay {padding:4px 8px}
+  .pf-overlay .pf-dialog {max-height:97dvh}
+  .pf-dialog .pf-header {padding:5px 12px}
+  .pf-header .pf-header-left {display:flex;align-items:center;gap:12px}
+  .pf-header .pf-sub {margin:0}
+  .pf-header .pf-title {font-size:15px}
+  .pf-dialog .pf-tabs {padding:4px 9px}
+  .pf-dialog .pf-tab {font-size:12px;padding:6px 10px}
+  .pf-dialog .pf-body {padding:6px}
+  .pf-body .tv-scene {min-height:clamp(238px,70vh,345px);padding:10px 16px}
+  .tv-scene .tv-wall-tag {padding:6px}
+  .tv-scene .tv-felt-preview {padding-block:13px 9px}
+  .in-lobby .lan-card {padding:9px 14px}
+  .in-lobby .lan-card-head {padding-left:68px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .trail-menu button {transition:none}
+}
+
+.pf-dialog > :is(.pf-tabs,.pf-header,.pf-msg) {flex-shrink:0}
+.host-settings summary {cursor:pointer;font-weight:bold;color:#f6c983;font-size:14px}
+.host-settings[open]>*+* {margin-top:10px}
+@media(max-width:760px) and (orientation:portrait) {
+  .casino-app .top-stats {width:100%;max-width:100%;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+  .casino-app .top-stats>* {flex:0 0 auto}
+  .casino-app.in-lobby .top-stats .stat-pill {display:none}
+  .casino-app .top-stats #tavern-open-btn {max-width:102px}
+  .casino-app .top-stats #bgm-next-btn {display:none}
+  .casino-app .top-bar {gap:6px}
+}
+@media(min-width:1025px) and (max-height:865px) {
+  .casino-app {padding-block:7px;gap:8px}
+  .casino-app .top-bar {padding:7px 12px;gap:5px}
+  .casino-app .controls-bar {padding-block:8px}
+  .casino-app .holdem-table {min-height:clamp(496px,calc(100dvh - 234px),600px)}
+  .casino-app .holdem-table .seat {gap:3px;padding-block:5px}
+  .casino-app .holdem-table .player-seat-wrap {bottom:2%}
+  .casino-app .holdem-table .seat:not(.active) {background:linear-gradient(155deg,#0c1922de,#09161fa3)}
+}
+
+/* Short laptop displays need a clear line from the pot to the status and hand. */
+@media(min-width:1025px) {
+  .casino-app .lan-controls,.casino-app .lan-controls-meta {flex-wrap:nowrap;gap:10px}
+  .casino-app .lan-controls-meta {flex:1;min-width:0}
+  .casino-app .lan-controls .holdem-hud,.casino-app .lan-controls .holdem-actions {flex:none}
+  .casino-app .lan-controls .hud-hint {display:none}
+  .casino-app .lan-emote-bar {min-width:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+  .casino-app .lan-emote-btn {flex-shrink:0}
+  .casino-app .lan-controls .action-btn {padding-inline:clamp(10px,1.23vw,20px)}
+}
+@media(min-width:1025px) and (max-height:925px) {
+  .casino-app .holdem-table .player-seat-wrap .seat {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto;
+    align-content:center;column-gap:10px;padding:8px 12px;width:326px;
+  }
+  .casino-app .player-seat-wrap .seat-top {grid-area:1/1}
+  .casino-app .player-seat-wrap .seat-meta {grid-area:2/1}
+  .casino-app .player-seat-wrap .seat-handname {grid-area:3/1}
+  .casino-app .player-seat-wrap .seat-timer-bar {grid-area:4/1}
+  .casino-app .player-seat-wrap .seat-cards {grid-area:1/2/5/3}
+  .casino-app .player-seat-wrap .card-slot {width:64px;height:92px}
+  .casino-app .holdem-center {top:53%;gap:6px}
+  .casino-app .holdem-table .seats-layer .seat-cards {min-height:62px}
+  .casino-app .holdem-table .seats-layer .card-slot {width:42px;height:61px}
+  .casino-app .holdem-table .seats-layer .card-center-suit {font-size:18px}
+  .casino-app .holdem-table .seats-layer .card-rank {font-size:12px}
+}
+
+@media(min-width:1025px) and (max-height:865px) {
+  .casino-app .chinese-table {min-height:clamp(484px,calc(100dvh - 234px),600px)}
+  .casino-app .trc-table {padding-block:6px;gap:3px}
+  .casino-app .trc-hand-rows {gap:2px}
+  .casino-app .trc-hand-row {min-height:60px}
+  .casino-app .trc-hand-row .trc-card {--zh-card-w:48px;--zh-card-h:66px;padding:3px}
+  .casino-app .trc-hand-row .zh-card-center {font-size:21px}
+  .casino-app .trc-trick-grid {width:100%;max-width:480px;gap:2px 6px;padding:4px}
+  .casino-app .trc-trick-slot {min-height:32px}
+  .casino-app .trc-trick-slot .trc-card {--zh-card-w:32px;--zh-card-h:43px}
+  .casino-app .ddz-table {padding-block:9px;gap:6px}
+  .casino-app .casino-table {
+    --card-w:65px;--card-h:92px;min-height:464px;gap:6px;padding:10px 24px 12px;
+  }
+  .casino-app .casino-table .zone {padding-block:4px;gap:4px}
+  .casino-app .casino-table .hand-box {padding-block:3px;gap:4px}
+  .casino-app .casino-table .bet-circle {height:54px;width:auto;min-width:158px;padding-inline:16px}
+  .casino-app .casino-table .bet-circle-inner {flex-direction:row;gap:8px}
+  .casino-app .casino-table .bet-chips-stack:empty {display:none}
+  .casino-app .casino-table .bet-chips-stack {max-width:55vw}
+  .casino-app .casino-table .card-center-suit {font-size:25px}
+  .casino-app .casino-table .card-rank {font-size:15px}
+  .casino-app .casino-chip {width:50px;height:50px}
+}

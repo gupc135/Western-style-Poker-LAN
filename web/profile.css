@@ -1,0 +1,900 @@
+/* =========================================================
+   荒野小镖客 — 云档案、经济商店、成就殿堂与外观主题样式
+   ========================================================= */
+
+.pf-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(6, 4, 3, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.pf-overlay.hidden {
+  display: none !important;
+}
+
+.pf-dialog {
+  width: min(760px, 100%);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #21140e 0%, #120b08 100%);
+  border: 1.5px solid rgba(212, 163, 59, 0.65);
+  border-radius: 18px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.78);
+  color: #f6ecd8;
+  overflow: hidden;
+}
+
+.pf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid rgba(212, 163, 59, 0.25);
+}
+
+.pf-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #f8df89;
+  letter-spacing: 1px;
+}
+
+.pf-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+}
+
+.pf-user-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(212, 163, 59, 0.16);
+  border: 1px solid rgba(212, 163, 59, 0.4);
+  color: #f6ecd8;
+}
+
+.pf-user-pill em {
+  font-style: normal;
+  color: #f8df89;
+  font-weight: 700;
+}
+
+.pf-user-pill.guest {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #c4b39a;
+}
+
+.pf-coin-badge {
+  font-weight: 800;
+  color: #ffd866;
+}
+
+.pf-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 163, 59, 0.45);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f6ecd8;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.pf-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pf-tab {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 163, 59, 0.25);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d8ccb8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-tab.active {
+  background: linear-gradient(135deg, #d4a33b, #f3d26f);
+  color: #1c1206;
+  border-color: #f8df89;
+}
+
+.pf-msg {
+  margin: 8px 14px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pf-msg.ok {
+  background: rgba(31, 122, 72, 0.35);
+  border: 1px solid rgba(114, 232, 161, 0.5);
+  color: #aef7cb;
+}
+
+.pf-msg.err {
+  background: rgba(179, 50, 46, 0.35);
+  border: 1px solid rgba(255, 130, 122, 0.55);
+  color: #ffd0cc;
+}
+
+.pf-body {
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pf-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 163, 59, 0.24);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.pf-card-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #f8df89;
+  margin-bottom: 8px;
+}
+
+.pf-auth-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pf-seg {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 163, 59, 0.3);
+  background: rgba(0, 0, 0, 0.25);
+  color: #d8ccb8;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf-seg.active {
+  background: rgba(212, 163, 59, 0.24);
+  border-color: #f8df89;
+  color: #f8df89;
+}
+
+.pf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+  color: #cbbda6;
+}
+
+.pf-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 163, 59, 0.35);
+  background: rgba(0, 0, 0, 0.38);
+  color: #f8f5ec;
+  font-size: 0.85rem;
+}
+
+.pf-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pf-space-top {
+  margin-top: 10px;
+}
+
+.pf-avatar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf-avatar-opt {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.pf-avatar-opt.active {
+  border-color: #f8df89;
+  background: rgba(212, 163, 59, 0.28);
+}
+
+.pf-btn {
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pf-btn.primary,
+.pf-btn.gold {
+  background: linear-gradient(135deg, #d4a33b, #f6dc7a);
+  color: #1c1205;
+}
+
+.pf-btn.emerald {
+  background: linear-gradient(135deg, #1b6d41, #2ea366);
+  color: #f4fff8;
+}
+
+.pf-btn.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(212, 163, 59, 0.35);
+  color: #f6ecd8;
+}
+
+.pf-btn.danger {
+  background: rgba(179, 50, 46, 0.28);
+  border-color: rgba(255, 110, 102, 0.45);
+  color: #ffb9b4;
+}
+
+.pf-hint {
+  font-size: 0.74rem;
+  color: #b7a68d;
+  line-height: 1.45;
+  margin-top: 6px;
+}
+
+.pf-daily-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pf-daily-box {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(212, 163, 59, 0.2);
+  border-radius: 10px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+}
+
+.pf-daily-head {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #e6d7be;
+}
+
+.pf-daily-val {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #f8df89;
+}
+
+.pf-daily-val small {
+  display: block;
+  font-size: 0.65rem;
+  color: #ffbd69;
+}
+
+.pf-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pf-stat {
+  background: rgba(0, 0, 0, 0.26);
+  border-radius: 8px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pf-stat span {
+  font-size: 0.68rem;
+  color: #b5a48b;
+}
+
+.pf-stat strong {
+  font-size: 0.92rem;
+  color: #f8df89;
+}
+
+.pf-fold-toggle {
+  width: 100%;
+  background: none;
+  border: none;
+  color: #f8df89;
+  font-size: 0.85rem;
+  font-weight: 800;
+  display: flex;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.pf-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pf-history-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.pf-history-item .pos {
+  color: #7ee8a3;
+}
+
+.pf-history-item .neg {
+  color: #ff9c94;
+}
+
+.pf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pf-grid.compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pf-shop-card,
+.pf-item-card,
+.pf-ach-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 163, 59, 0.25);
+  border-radius: 11px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pf-item-card.equipped {
+  border-color: #4bd18c;
+  background: rgba(31, 122, 72, 0.16);
+}
+
+.pf-shop-head,
+.pf-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf-shop-icon {
+  font-size: 1.5rem;
+}
+
+.pf-swatch {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 9px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+}
+
+.pf-swatch-tag {
+  min-width: 58px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(212, 163, 59, 0.2);
+  border: 1px solid rgba(248, 223, 137, 0.45);
+  color: #f8df89;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.pf-shop-name {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #f6ecd8;
+}
+
+.pf-lv {
+  font-size: 0.7rem;
+  color: #f8df89;
+  margin-left: 4px;
+}
+
+.pf-shop-desc {
+  font-size: 0.72rem;
+  color: #b7a68d;
+}
+
+.pf-shop-cur,
+.pf-shop-next {
+  font-size: 0.74rem;
+  color: #dfcfb5;
+}
+
+.pf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-section-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #f8df89;
+}
+
+.pf-ach-summary {
+  font-size: 0.8rem;
+  color: #dfcfb5;
+}
+
+.pf-ach-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+}
+
+.pf-ach-card.locked {
+  opacity: 0.62;
+}
+
+.pf-ach-card.done {
+  border-color: rgba(248, 223, 137, 0.65);
+  background: rgba(212, 163, 59, 0.12);
+}
+
+.pf-ach-card-icon {
+  font-size: 1.55rem;
+}
+
+.pf-done-badge {
+  font-size: 0.66rem;
+  color: #7ee8a3;
+  margin-left: 4px;
+}
+
+.pf-ach-meta {
+  font-size: 0.7rem;
+  color: #f8df89;
+  margin-top: 2px;
+}
+
+.pf-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 163, 59, 0.18);
+}
+
+.pf-lb-row.me {
+  border-color: #f8df89;
+  background: rgba(212, 163, 59, 0.16);
+}
+
+.pf-lb-rank {
+  width: 30px;
+  font-weight: 800;
+  color: #f8df89;
+  text-align: center;
+}
+
+.pf-lb-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+.pf-lb-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pf-lb-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.pf-lb-title {
+  font-style: normal;
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(212, 163, 59, 0.22);
+  color: #f8df89;
+}
+
+.pf-lb-sub {
+  font-size: 0.7rem;
+  color: #b7a68d;
+}
+
+.pf-lb-val {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-lb-val small {
+  font-size: 0.65rem;
+  color: #b7a68d;
+}
+
+.pf-lb-val strong {
+  font-size: 0.9rem;
+  color: #ffd866;
+}
+
+.pf-empty {
+  padding: 22px 12px;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #c4b39a;
+}
+
+/* 成就解锁顶部炫酷播报 */
+.pf-ach-banner {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2d1d09, #54370e);
+  border: 1.5px solid #f8df89;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.28s ease;
+  max-width: min(92vw, 420px);
+}
+
+.pf-ach-banner.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.pf-ach-icon {
+  font-size: 1.75rem;
+}
+
+.pf-ach-kicker {
+  font-size: 0.65rem;
+  letter-spacing: 1px;
+  color: #f8df89;
+  font-weight: 800;
+}
+
+.pf-ach-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #fff6dc;
+}
+
+.pf-ach-reward {
+  color: #7ee8a3;
+  font-size: 0.8rem;
+}
+
+.pf-ach-desc {
+  font-size: 0.72rem;
+  color: #dfd0b8;
+}
+
+/* ===== 外观主题（全局 tableTheme） ===== */
+html[data-table-theme="royal_crimson"] {
+  --felt-center: #6e1b24;
+  --felt-mid: #4d1017;
+  --felt-edge: #2b070b;
+}
+html[data-table-theme="midnight_gold"] {
+  --felt-center: #242a36;
+  --felt-mid: #171b24;
+  --felt-edge: #0c0e14;
+}
+html[data-table-theme="bamboo_teahouse"] {
+  --felt-center: #1f5c4e;
+  --felt-mid: #144036;
+  --felt-edge: #0b2620;
+}
+html[data-table-theme="sunset_canyon"] {
+  --felt-center: #7a3b1a;
+  --felt-mid: #532610;
+  --felt-edge: #2d1308;
+}
+
+/* ===== 牌背皮肤（全局 cardBack） ===== */
+html[data-card-back="sheriff_gold"] .card-back,
+html[data-card-back="sheriff_gold"] .playing-card.back,
+html[data-card-back="sheriff_gold"] .zjh-card.back,
+html[data-card-back="sheriff_gold"] .tlj-card.back {
+  background: repeating-linear-gradient(45deg, #8b6508 0 6px, #b8861e 6px 12px) !important;
+  border-color: #f8df89 !important;
+}
+html[data-card-back="blue_porcelain"] .card-back,
+html[data-card-back="blue_porcelain"] .playing-card.back,
+html[data-card-back="blue_porcelain"] .zjh-card.back,
+html[data-card-back="blue_porcelain"] .tlj-card.back {
+  background: repeating-linear-gradient(135deg, #163f6b 0 7px, #2b6cb0 7px 14px) !important;
+  border-color: #dbeafe !important;
+}
+html[data-card-back="starry_night"] .card-back,
+html[data-card-back="starry_night"] .playing-card.back,
+html[data-card-back="starry_night"] .zjh-card.back,
+html[data-card-back="starry_night"] .tlj-card.back {
+  background: radial-gradient(circle at 30% 25%, #6d4aff 0%, #2f1e5a 45%, #120b28 100%) !important;
+  border-color: #c4b5fd !important;
+}
+
+/* ===== 联机头像框与专属称号徽章 ===== */
+.frame-brass {
+  box-shadow: 0 0 0 2px #c99738, 0 0 10px rgba(201, 151, 56, 0.55) !important;
+}
+.frame-gold_laurel {
+  box-shadow: 0 0 0 2.5px #f8df89, 0 0 14px rgba(248, 223, 137, 0.85) !important;
+}
+.frame-jade_ring {
+  box-shadow: 0 0 0 2.5px #34d399, 0 0 14px rgba(52, 211, 153, 0.72) !important;
+}
+.frame-crimson_flame {
+  box-shadow: 0 0 0 2.5px #f87171, 0 0 16px rgba(239, 68, 68, 0.85) !important;
+}
+
+.seat-title-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, rgba(212, 163, 59, 0.3), rgba(248, 223, 137, 0.2));
+  border: 1px solid rgba(248, 223, 137, 0.6);
+  color: #f8df89;
+  vertical-align: middle;
+}
+
+@media (max-width: 600px) {
+  .pf-daily-grid,
+  .pf-stats-grid,
+  .pf-grid,
+  .pf-grid.compact {
+    grid-template-columns: 1fr;
+  }
+  .pf-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* ===== 个人酒馆场景与新增样式 ===== */
+.pf-link-btn {
+  background: none;
+  border: none;
+  color: #f8df89;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.pf-rarity {
+  font-size: 0.62rem;
+  padding: 1px 5px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  margin-left: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2d9c8;
+}
+.pf-rarity.rare { background: rgba(59, 130, 246, 0.28); color: #93c5fd; }
+.pf-rarity.epic { background: rgba(168, 85, 247, 0.28); color: #d8b4fe; }
+.pf-rarity.legendary { background: rgba(245, 158, 11, 0.34); color: #fde68a; }
+
+.pf-check-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 163, 59, 0.25);
+  background: rgba(0, 0, 0, 0.24);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.pf-check-card.active {
+  border-color: #f8df89;
+  background: rgba(212, 163, 59, 0.18);
+}
+
+.tv-scene {
+  border-radius: 14px;
+  padding: 14px;
+  border: 1.5px solid rgba(248, 223, 137, 0.5);
+  background:
+    linear-gradient(180deg, var(--tv-wall, #3d291b) 0%, #1d120c 60%, var(--tv-felt, #145c38) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.5);
+}
+
+.tv-signboard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--tv-sign, #5e3d24);
+  border: 1.5px solid #f8df89;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.tv-sign-icon { font-size: 1.8rem; }
+.tv-sign-name { font-size: 1.05rem; font-weight: 900; color: #fff6dc; letter-spacing: 1px; }
+.tv-sign-sub { font-size: 0.72rem; color: #f6dfaa; }
+
+.tv-wall-shelf {
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.tv-wall-tag { font-size: 0.7rem; color: #e6d7be; margin-bottom: 6px; }
+.tv-badge-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv-badge-slot {
+  font-size: 0.72rem;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px dashed rgba(248, 223, 137, 0.45);
+  color: #cbbba0;
+}
+.tv-badge-slot.filled {
+  border-style: solid;
+  background: rgba(212, 163, 59, 0.28);
+  color: #fff6dc;
+  font-weight: 700;
+}
+
+.tv-felt-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #f4f1ea;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.34);
+}
+
+/* 联机酒馆招牌横幅 */
+.lan-tavern-banner {
+  margin-top: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(94, 61, 36, 0.65), rgba(20, 92, 56, 0.45));
+  border: 1px solid rgba(248, 223, 137, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: #f8ecd2;
+}
+.lan-tavern-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.lan-tavern-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(212, 163, 59, 0.28);
+  color: #f8df89;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+/* 互动道具飘字特效 */
+.lan-fx-banner {
+  position: fixed;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1450;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(24, 15, 9, 0.88);
+  border: 1.5px solid #f8df89;
+  color: #fff6dc;
+  font-weight: 800;
+  font-size: 0.9rem;
+  pointer-events: none;
+  animation: fxFloatUp 2.2s ease forwards;
+}
+@keyframes fxFloatUp {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.9); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+  80% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -36px) scale(0.96); }
+}
+
+/* 新增稀有主题 */
+html[data-table-theme="gilded_dynasty"] {
+  --felt-center: #8a6214;
+  --felt-mid: #5e410b;
+  --felt-edge: #332205;
+}
+html[data-card-back="outlaw_obsidian"] .card-back,
+html[data-card-back="outlaw_obsidian"] .playing-card.back,
+html[data-card-back="outlaw_obsidian"] .zjh-card.back,
+html[data-card-back="outlaw_obsidian"] .tlj-card.back {
+  background: radial-gradient(circle at 30% 20%, #574520 0%, #1e1b18 55%, #0c0a09 100%) !important;
+  border-color: #f8df89 !important;
+}
+.frame-starlight_crown {
+  box-shadow: 0 0 0 2.5px #ffe08a, 0 0 18px rgba(255, 224, 138, 0.95) !important;
+}

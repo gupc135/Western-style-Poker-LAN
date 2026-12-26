@@ -1,0 +1,148 @@
+{
+  "version": "2.0.0",
+  "description": "Shared cross-platform golden test fixtures consumed by both Node.js (engine/) and Android Kotlin (android/) to prevent dual-engine drift.",
+  "evaluatorCases": [
+    {
+      "name": "royal_flush_7_cards",
+      "cards": [
+        { "label": "A", "suit": "♠", "color": "black", "value": 14 },
+        { "label": "K", "suit": "♠", "color": "black", "value": 13 },
+        { "label": "Q", "suit": "♠", "color": "black", "value": 12 },
+        { "label": "J", "suit": "♠", "color": "black", "value": 11 },
+        { "label": "10", "suit": "♠", "color": "black", "value": 10 },
+        { "label": "2", "suit": "♥", "color": "red", "value": 2 },
+        { "label": "9", "suit": "♦", "color": "red", "value": 9 }
+      ],
+      "expectedCategory": 9,
+      "expectedName": "皇家同花顺"
+    },
+    {
+      "name": "straight_flush_steel_wheel",
+      "cards": [
+        { "label": "A", "suit": "♥", "color": "red", "value": 14 },
+        { "label": "2", "suit": "♥", "color": "red", "value": 2 },
+        { "label": "3", "suit": "♥", "color": "red", "value": 3 },
+        { "label": "4", "suit": "♥", "color": "red", "value": 4 },
+        { "label": "5", "suit": "♥", "color": "red", "value": 5 },
+        { "label": "K", "suit": "♣", "color": "black", "value": 13 },
+        { "label": "Q", "suit": "♦", "color": "red", "value": 12 }
+      ],
+      "expectedCategory": 8,
+      "expectedName": "同花顺"
+    },
+    {
+      "name": "four_of_a_kind",
+      "cards": [
+        { "label": "9", "suit": "♠", "color": "black", "value": 9 },
+        { "label": "9", "suit": "♥", "color": "red", "value": 9 },
+        { "label": "9", "suit": "♦", "color": "red", "value": 9 },
+        { "label": "9", "suit": "♣", "color": "black", "value": 9 },
+        { "label": "A", "suit": "♠", "color": "black", "value": 14 },
+        { "label": "3", "suit": "♣", "color": "black", "value": 3 },
+        { "label": "7", "suit": "♦", "color": "red", "value": 7 }
+      ],
+      "expectedCategory": 7,
+      "expectedName": "四条"
+    },
+    {
+      "name": "full_house_best_of_two_trips",
+      "cards": [
+        { "label": "K", "suit": "♠", "color": "black", "value": 13 },
+        { "label": "K", "suit": "♥", "color": "red", "value": 13 },
+        { "label": "K", "suit": "♦", "color": "red", "value": 13 },
+        { "label": "Q", "suit": "♠", "color": "black", "value": 12 },
+        { "label": "Q", "suit": "♥", "color": "red", "value": 12 },
+        { "label": "Q", "suit": "♣", "color": "black", "value": 12 },
+        { "label": "2", "suit": "♠", "color": "black", "value": 2 }
+      ],
+      "expectedCategory": 6,
+      "expectedName": "葫芦"
+    },
+    {
+      "name": "flush_over_straight",
+      "cards": [
+        { "label": "A", "suit": "♦", "color": "red", "value": 14 },
+        { "label": "J", "suit": "♦", "color": "red", "value": 11 },
+        { "label": "9", "suit": "♦", "color": "red", "value": 9 },
+        { "label": "6", "suit": "♦", "color": "red", "value": 6 },
+        { "label": "2", "suit": "♦", "color": "red", "value": 2 },
+        { "label": "10", "suit": "♣", "color": "black", "value": 10 },
+        { "label": "8", "suit": "♠", "color": "black", "value": 8 }
+      ],
+      "expectedCategory": 5,
+      "expectedName": "同花"
+    },
+    {
+      "name": "wheel_straight",
+      "cards": [
+        { "label": "A", "suit": "♠", "color": "black", "value": 14 },
+        { "label": "2", "suit": "♥", "color": "red", "value": 2 },
+        { "label": "3", "suit": "♦", "color": "red", "value": 3 },
+        { "label": "4", "suit": "♣", "color": "black", "value": 4 },
+        { "label": "5", "suit": "♠", "color": "black", "value": 5 },
+        { "label": "K", "suit": "♥", "color": "red", "value": 13 },
+        { "label": "9", "suit": "♣", "color": "black", "value": 9 }
+      ],
+      "expectedCategory": 4,
+      "expectedName": "顺子"
+    },
+    {
+      "name": "two_pair_kicker",
+      "cards": [
+        { "label": "A", "suit": "♠", "color": "black", "value": 14 },
+        { "label": "A", "suit": "♦", "color": "red", "value": 14 },
+        { "label": "8", "suit": "♥", "color": "red", "value": 8 },
+        { "label": "8", "suit": "♣", "color": "black", "value": 8 },
+        { "label": "K", "suit": "♠", "color": "black", "value": 13 },
+        { "label": "4", "suit": "♦", "color": "red", "value": 4 },
+        { "label": "2", "suit": "♣", "color": "black", "value": 2 }
+      ],
+      "expectedCategory": 2,
+      "expectedName": "两对"
+    }
+  ],
+  "sidePotCases": [
+    {
+      "name": "multiway_allin_with_dead_money_and_tie",
+      "dealerSeatIndex": 0,
+      "expectedPot": 752,
+      "players": [
+        { "playerId": "p0", "seatIndex": 0, "totalBet": 101, "folded": false, "score": 500 },
+        { "playerId": "p1", "seatIndex": 1, "totalBet": 101, "folded": false, "score": 500 },
+        { "playerId": "p2", "seatIndex": 2, "totalBet": 250, "folded": false, "score": 300 },
+        { "playerId": "p3", "seatIndex": 3, "totalBet": 300, "folded": true, "score": 0 }
+      ],
+      "expectedPayouts": {
+        "p0": 202,
+        "p1": 202,
+        "p2": 348
+      }
+    },
+    {
+      "name": "non_contiguous_seats_odd_chip_clockwise_from_dealer",
+      "dealerSeatIndex": 5,
+      "expectedPot": 101,
+      "players": [
+        { "playerId": "p_seat1", "seatIndex": 1, "totalBet": 51, "folded": false, "score": 900 },
+        { "playerId": "p_seat5", "seatIndex": 5, "totalBet": 50, "folded": false, "score": 900 }
+      ],
+      "expectedPayouts": {
+        "p_seat1": 51,
+        "p_seat5": 50
+      }
+    },
+    {
+      "name": "uncalled_top_bet_returns_to_contributor",
+      "dealerSeatIndex": 0,
+      "expectedPot": 230,
+      "players": [
+        { "playerId": "short", "seatIndex": 0, "totalBet": 50, "folded": false, "score": 800 },
+        { "playerId": "big", "seatIndex": 2, "totalBet": 180, "folded": false, "score": 200 }
+      ],
+      "expectedPayouts": {
+        "short": 100,
+        "big": 130
+      }
+    }
+  ]
+}

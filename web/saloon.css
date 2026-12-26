@@ -1,0 +1,1093 @@
+/* =========================================================================
+   荒野小镖客 v2.1 — 西部酒馆高定视觉升级 + 启动页 + 开始菜单 + Android 壳精简层
+   保持 styles.css 与 lan/lan.css 既有的三端（PC / 竖屏 / 横屏）精确几何布局，
+   全面重塑材质质感、光影层次、牌背牌面、座位铭牌、操作台与开始菜单体验。
+   ========================================================================= */
+
+:root {
+  --saloon-bg-deep: #0b0705;
+  --saloon-wood-1: #2a1810;
+  --saloon-wood-2: #170d08;
+  --saloon-rail: #3a1f14;
+  --saloon-crimson: #962228;
+  --saloon-amber: #f3c862;
+  --saloon-brass: #d4a33b;
+  --saloon-brass-soft: rgba(226, 181, 82, 0.36);
+  --saloon-glass: rgba(18, 12, 9, 0.84);
+}
+
+/* Android 壳或免启动页参数时首帧直接隐藏启动页，杜绝白闪或套娃 */
+html.skip-web-splash #app-splash {
+  display: none !important;
+}
+
+/* =========================================================================
+   1. 西部环境背景与全局酒馆暖光氛围
+   ========================================================================= */
+html {
+  background: var(--saloon-bg-deep);
+}
+
+body {
+  background:
+    radial-gradient(ellipse 85% 55% at 50% -8%, rgba(168, 92, 34, 0.22) 0%, transparent 62%),
+    radial-gradient(circle at 18% 90%, rgba(138, 34, 28, 0.14) 0%, transparent 48%),
+    radial-gradient(circle at 84% 85%, rgba(28, 86, 54, 0.14) 0%, transparent 52%),
+    linear-gradient(180deg, #160e0a 0%, #0d0806 52%, #080504 100%);
+}
+
+/* =========================================================================
+   2. 网页端西部启动页 (#app-splash)
+   ========================================================================= */
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(188, 62, 34, 0.36) 0%, rgba(44, 17, 12, 0.86) 44%, #090504 100%);
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 0.32s ease;
+}
+
+.app-splash.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-splash.hidden {
+  display: none !important;
+}
+
+.splash-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(244, 198, 88, 0.16) 0%, transparent 55%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 226, 168, 0.015) 0px,
+      rgba(255, 226, 168, 0.015) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+.splash-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 380px;
+  width: 100%;
+  animation: splashFloatIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes splashFloatIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.splash-emblem-ring {
+  width: 120px;
+  height: 120px;
+  border-radius: 28px;
+  padding: 5px;
+  background: linear-gradient(145deg, #f8df89, #b77b21 48%, #702116 100%);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.72),
+    0 0 36px rgba(236, 166, 62, 0.35);
+}
+
+.splash-emblem-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 23px;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.splash-kicker {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 3.4px;
+  color: rgba(244, 211, 106, 0.82);
+}
+
+.splash-title {
+  font-size: 2.25rem;
+  font-weight: 900;
+  letter-spacing: 6px;
+  background: linear-gradient(180deg, #fff4cb 0%, #f3c862 55%, #c98924 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.7));
+}
+
+.splash-tagline {
+  font-size: 0.86rem;
+  color: rgba(246, 236, 214, 0.82);
+  line-height: 1.5;
+}
+
+.splash-progress-track {
+  margin-top: 10px;
+  width: 210px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(244, 211, 106, 0.25);
+  overflow: hidden;
+}
+
+.splash-progress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b83b24, #f4d36a, #fff3c4);
+  animation: splashFill 0.9s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+
+@keyframes splashFill {
+  from { width: 8%; }
+  to { width: 100%; }
+}
+
+.splash-skip-hint {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: rgba(244, 211, 106, 0.52);
+  letter-spacing: 1px;
+}
+
+/* =========================================================================
+   3. 网页端开始菜单 (#start-menu-overlay)
+   ========================================================================= */
+.start-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+}
+
+.start-menu-overlay.hidden {
+  display: none !important;
+}
+
+.start-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 75% 58% at 50% 22%, rgba(168, 52, 28, 0.32) 0%, rgba(14, 9, 7, 0.94) 68%),
+    rgba(6, 4, 3, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+.start-menu-panel {
+  position: relative;
+  z-index: 1;
+  width: min(490px, 100%);
+  margin: auto;
+  padding: 24px 22px 20px;
+  border-radius: 24px;
+  background:
+    linear-gradient(165deg, rgba(36, 22, 16, 0.96) 0%, rgba(18, 12, 9, 0.98) 58%, rgba(12, 16, 13, 0.98) 100%);
+  border: 1.5px solid rgba(226, 181, 82, 0.55);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 234, 178, 0.25),
+    0 0 42px rgba(212, 155, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: splashFloatIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.start-menu-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(226, 181, 82, 0.22);
+}
+
+.start-menu-logo-wrap {
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
+  border-radius: 18px;
+  padding: 3px;
+  background: linear-gradient(145deg, #f8df89, #b8781d 55%, #6e1f14 100%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+}
+
+.start-menu-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 15px;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.start-menu-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.start-menu-kicker {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: rgba(244, 211, 106, 0.72);
+}
+
+.start-menu-title {
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #fae092;
+  line-height: 1.15;
+}
+
+.start-menu-desc {
+  font-size: 0.8rem;
+  color: rgba(246, 236, 214, 0.75);
+}
+
+.start-hero-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1.5px solid #f7dc84;
+  background: linear-gradient(135deg, #edc65a 0%, #c89122 58%, #a66c14 100%);
+  color: #1c1105;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  box-shadow:
+    0 10px 26px rgba(212, 155, 42, 0.34),
+    inset 0 1px 0 rgba(255, 250, 224, 0.72);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.start-hero-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 32px rgba(236, 178, 56, 0.44), inset 0 1px 0 rgba(255, 250, 224, 0.8);
+}
+
+.start-hero-btn:active {
+  transform: translateY(0);
+}
+
+.start-hero-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  background: rgba(26, 15, 5, 0.22);
+  border: 1px solid rgba(26, 15, 5, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+}
+
+.start-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.start-hero-body strong {
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+}
+
+.start-hero-body small {
+  font-size: 0.75rem;
+  color: rgba(28, 17, 5, 0.8);
+  font-weight: 600;
+}
+
+.start-hero-arrow {
+  font-size: 1rem;
+  font-weight: 900;
+  opacity: 0.85;
+}
+
+.start-more-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.start-more-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 181, 82, 0.28);
+  background: rgba(255, 255, 255, 0.045);
+  color: #f3e6ca;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.start-more-toggle:hover {
+  background: rgba(226, 181, 82, 0.12);
+  border-color: rgba(244, 211, 106, 0.52);
+}
+
+.start-more-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.start-more-list.hidden {
+  display: none;
+}
+
+.start-more-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.start-more-group-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: rgba(244, 211, 106, 0.82);
+  padding: 0 4px;
+}
+
+.start-more-group.chinese .start-more-group-title {
+  color: #82edc0;
+}
+
+.start-sub-btn.chinese {
+  border-color: rgba(88, 212, 162, 0.34);
+  background: linear-gradient(135deg, rgba(12, 44, 34, 0.76), rgba(8, 24, 19, 0.84));
+}
+
+.start-sub-btn.chinese:hover {
+  border-color: rgba(130, 237, 192, 0.75);
+  background: linear-gradient(135deg, rgba(20, 74, 56, 0.9), rgba(12, 40, 31, 0.92));
+}
+
+.start-sub-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 181, 82, 0.24);
+  background: rgba(10, 24, 16, 0.65);
+  color: #f7eed9;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.start-sub-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(244, 211, 106, 0.62);
+  background: rgba(21, 50, 34, 0.82);
+}
+
+.start-sub-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(226, 181, 82, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  color: #f4d36a;
+}
+
+.start-sub-icon.red {
+  color: #ef5b5b;
+}
+
+.start-sub-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.start-sub-body strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.start-sub-body small {
+  font-size: 0.72rem;
+  color: rgba(235, 224, 200, 0.68);
+}
+
+.start-menu-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(226, 181, 82, 0.2);
+}
+
+.start-audio-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.start-pill-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 181, 82, 0.34);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f7eed9;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.start-pill-btn:hover {
+  background: rgba(226, 181, 82, 0.2);
+  border-color: var(--gold-bright);
+}
+
+.start-pill-btn.muted {
+  opacity: 0.62;
+}
+
+.start-menu-tip {
+  font-size: 0.7rem;
+  color: rgba(244, 211, 106, 0.56);
+  text-align: center;
+}
+
+/* =========================================================================
+   4. 顶部状态栏（胡桃木鎏金质感 + 品牌主菜单按钮 + Android 壳精简）
+   ========================================================================= */
+.top-bar {
+  background:
+    linear-gradient(180deg, rgba(36, 22, 15, 0.92) 0%, rgba(18, 12, 9, 0.94) 100%);
+  border: 1px solid rgba(226, 181, 82, 0.38);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 232, 174, 0.14);
+  backdrop-filter: blur(10px);
+}
+
+.brand {
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-home-btn {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  padding: 2px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(244, 211, 106, 0.58);
+  background: linear-gradient(145deg, #3c2116, #180d08);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.brand-home-btn:hover {
+  transform: translateY(-1px) scale(1.04);
+  border-color: #ffe38f;
+  box-shadow: 0 6px 16px rgba(212, 175, 55, 0.28);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.brand-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.brand-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.brand-title {
+  background: linear-gradient(180deg, #fff2c2 0%, #f1c75c 62%, #ca9328 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: 1.8px;
+}
+
+.stat-pill {
+  background: linear-gradient(180deg, rgba(8, 5, 4, 0.65), rgba(18, 12, 9, 0.58));
+  border: 1px solid rgba(226, 181, 82, 0.28);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.icon-btn {
+  background: linear-gradient(180deg, rgba(226, 181, 82, 0.18), rgba(168, 118, 28, 0.12));
+  border-color: rgba(226, 181, 82, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.14);
+}
+
+.icon-btn.secondary {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+}
+
+.icon-btn.hidden {
+  display: none !important;
+}
+
+.mode-switch {
+  background: rgba(8, 5, 4, 0.62);
+  border-color: rgba(226, 181, 82, 0.34);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mode-switch::-webkit-scrollbar {
+  display: none;
+}
+
+.mode-switch .mode-btn {
+  padding: 7px 11px;
+  gap: 5px;
+  font-size: 0.82rem;
+  flex: 0 0 auto;
+}
+
+#lan-holdem-view {
+  position: relative;
+}
+
+/* Android 原生壳模式：隐藏冗余网页模式 Tab，由原生开始菜单与可选项统一管理 */
+html.is-android-shell .mode-switch,
+body.android-shell .mode-switch {
+  display: none !important;
+}
+
+/* =========================================================================
+   5. 豪华红木皮革牌桌 & 祖母绿丝绒桌面质感
+   ========================================================================= */
+.casino-table,
+.holdem-table {
+  background-color: #0b3c23;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 44%, rgba(44, 152, 94, 0.54) 0%, rgba(16, 78, 46, 0.86) 52%, rgba(5, 29, 17, 0.99) 100%),
+    radial-gradient(circle at 50% 50%, transparent 0%, transparent 31%, rgba(244, 211, 106, 0.055) 31.3%, transparent 32%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.016) 0px, rgba(255, 255, 255, 0.016) 2px, transparent 2px, transparent 5px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.035) 0px, rgba(0, 0, 0, 0.035) 2px, transparent 2px, transparent 5px);
+  border-color: #2f1a10;
+  box-shadow:
+    inset 0 0 85px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 2.5px #d4a33b,
+    inset 0 0 0 5px rgba(28, 15, 9, 0.85),
+    0 20px 58px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(244, 211, 106, 0.24);
+}
+
+.table-gold-trim,
+.holdem-table .table-gold-trim {
+  border-color: rgba(240, 200, 96, 0.36);
+  box-shadow: inset 0 0 18px rgba(240, 200, 96, 0.06);
+}
+
+.pot-pill {
+  background: linear-gradient(180deg, rgba(26, 16, 10, 0.88), rgba(10, 7, 5, 0.9));
+  border: 1.5px solid rgba(244, 211, 106, 0.56);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 240, 190, 0.2);
+}
+
+.pot-coin {
+  font-size: 0.95rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 4px rgba(244, 211, 106, 0.5));
+}
+
+.holdem-message,
+.round-message {
+  background: linear-gradient(180deg, rgba(20, 14, 10, 0.76), rgba(9, 7, 5, 0.82));
+  border: 1px solid rgba(226, 181, 82, 0.36);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+/* =========================================================================
+   6. 高定实体立体扑克牌（温润象牙纸面 + 酒红鎏金菱格牌背）
+   ========================================================================= */
+.card-inner {
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.55),
+    0 2px 5px rgba(0, 0, 0, 0.38);
+}
+
+.card-front {
+  background:
+    linear-gradient(155deg, #fffefa 0%, #f9f3e6 58%, #ece2ce 100%);
+  border: 1px solid #d7cbb4;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+  color: #17191d;
+}
+
+.card-front.red {
+  color: #c21d2b;
+}
+
+.card-center-suit {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.14));
+}
+
+.card-back {
+  background: linear-gradient(145deg, #fbf7ee, #e8dcc6);
+  border: 1px solid #d5c6a8;
+}
+
+.card-back-pattern {
+  border: 1.5px solid rgba(244, 206, 104, 0.82);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(168, 36, 44, 0.25) 0%, rgba(62, 10, 16, 0.82) 100%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(244, 206, 104, 0.14) 0px,
+      rgba(244, 206, 104, 0.14) 1.5px,
+      transparent 1.5px,
+      transparent 7px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(244, 206, 104, 0.14) 0px,
+      rgba(244, 206, 104, 0.14) 1.5px,
+      transparent 1.5px,
+      transparent 7px
+    ),
+    linear-gradient(135deg, #861822 0%, #580c14 100%);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.55);
+}
+
+.card-back-emblem {
+  background: radial-gradient(circle at 35% 30%, #3a1812, #150806);
+  border: 1.5px solid #f4d36a;
+  box-shadow: 0 0 10px rgba(244, 211, 106, 0.35);
+}
+
+/* 牌靴与牌堆同步升级为深红木鎏金风格 */
+.deck-card,
+.shoe-card-layer {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(244, 206, 104, 0.18) 0px,
+      rgba(244, 206, 104, 0.18) 1.5px,
+      transparent 1.5px,
+      transparent 6px
+    ),
+    linear-gradient(135deg, #851a23, #550d14);
+  border-color: rgba(248, 224, 152, 0.78);
+}
+
+/* =========================================================================
+   7. 玩家座位铭牌卡片与动态状态光效
+   ========================================================================= */
+.seat {
+  background: linear-gradient(180deg, rgba(22, 15, 11, 0.82), rgba(10, 8, 7, 0.86));
+  border: 1px solid rgba(226, 181, 82, 0.24);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 236, 186, 0.1);
+  backdrop-filter: blur(6px);
+}
+
+.player-seat-wrap .seat {
+  background: linear-gradient(180deg, rgba(28, 19, 13, 0.88), rgba(12, 9, 7, 0.92));
+  border-color: rgba(236, 190, 88, 0.38);
+}
+
+@keyframes saloonTurnPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(255, 226, 132, 0.72),
+      0 0 22px rgba(244, 200, 84, 0.38),
+      0 10px 24px rgba(0, 0, 0, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(255, 232, 152, 0.95),
+      0 0 34px rgba(244, 200, 84, 0.62),
+      0 10px 26px rgba(0, 0, 0, 0.6);
+  }
+}
+
+.seat.active {
+  border-color: #ffe285;
+  background: linear-gradient(180deg, rgba(46, 33, 15, 0.9), rgba(20, 15, 9, 0.92));
+  animation: saloonTurnPulse 1.8s ease-in-out infinite;
+}
+
+.seat.winner {
+  border-color: #46e08a;
+  background: linear-gradient(180deg, rgba(16, 56, 34, 0.92), rgba(10, 26, 18, 0.94));
+  box-shadow:
+    0 0 0 1.5px rgba(84, 240, 150, 0.7),
+    0 0 32px rgba(46, 204, 113, 0.52);
+}
+
+.seat-avatar {
+  background: radial-gradient(circle at 30% 28%, #41291b, #160e09);
+  border: 1.5px solid rgba(238, 192, 90, 0.68);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 2px rgba(255, 235, 185, 0.22);
+}
+
+.seat-bet {
+  background: linear-gradient(135deg, #fbe088 0%, #d49c27 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.dealer-chip {
+  background: radial-gradient(circle at 30% 30%, #fff4c6, #d4a12a 68%, #9b6c14 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65), inset 0 1px 1px #fff;
+}
+
+/* =========================================================================
+   8. 豪华底部操作台、锻造立体按键与自定义加注滑块
+   ========================================================================= */
+.controls-bar {
+  background:
+    linear-gradient(180deg, rgba(32, 20, 14, 0.94) 0%, rgba(15, 10, 8, 0.97) 100%);
+  border: 1px solid rgba(226, 181, 82, 0.38);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 232, 174, 0.16);
+}
+
+.action-btn {
+  position: relative;
+  border-radius: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+}
+
+.action-btn.primary {
+  background: linear-gradient(180deg, #2ecc71 0%, #1d8a4b 100%);
+  border-color: #5ee395;
+}
+
+.action-btn.primary.gold {
+  background: linear-gradient(180deg, #f6d572 0%, #c89120 100%);
+  border-color: #ffea9e;
+  color: #1d1204;
+  text-shadow: 0 1px 0 rgba(255, 246, 210, 0.55);
+}
+
+.action-btn.accent {
+  background: linear-gradient(180deg, #3490dc 0%, #1c5b94 100%);
+  border-color: #6cb8f0;
+}
+
+.action-btn.purple {
+  background: linear-gradient(180deg, #c23648 0%, #7f1728 100%);
+  border-color: #f38892;
+  box-shadow:
+    0 4px 16px rgba(194, 54, 72, 0.36),
+    inset 0 1px 0 rgba(255, 210, 214, 0.34),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.32);
+}
+
+.action-btn.warning {
+  background: linear-gradient(180deg, #e67e22 0%, #a94c0c 100%);
+  border-color: #f5b067;
+}
+
+.action-btn.secondary {
+  background: linear-gradient(180deg, rgba(64, 50, 40, 0.85), rgba(34, 26, 22, 0.9));
+  border-color: rgba(226, 181, 82, 0.28);
+  color: #efe5d0;
+}
+
+.raise-panel {
+  background: linear-gradient(165deg, rgba(34, 22, 14, 0.98), rgba(14, 10, 8, 0.99));
+  border: 1.5px solid rgba(244, 206, 104, 0.72);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 240, 190, 0.2);
+}
+
+.raise-quick button {
+  background: linear-gradient(180deg, rgba(226, 181, 82, 0.16), rgba(146, 98, 22, 0.1));
+  border-color: rgba(226, 181, 82, 0.38);
+}
+
+/* =========================================================================
+   9. 局域网大厅高定质感升级
+   ========================================================================= */
+.lan-lobby-overlay {
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 12%, rgba(146, 52, 26, 0.24) 0%, rgba(12, 22, 16, 0.94) 55%, rgba(8, 12, 9, 0.97) 100%);
+  backdrop-filter: blur(8px);
+}
+
+.lan-card {
+  background: linear-gradient(170deg, rgba(26, 18, 13, 0.96) 0%, rgba(12, 18, 14, 0.97) 100%);
+  border: 1.5px solid rgba(232, 188, 86, 0.48);
+  box-shadow:
+    0 22px 58px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 236, 186, 0.18);
+}
+
+.lan-box {
+  background: linear-gradient(180deg, rgba(255, 240, 200, 0.045), rgba(0, 0, 0, 0.22));
+  border-color: rgba(226, 181, 82, 0.26);
+}
+
+.lan-input,
+.lan-select {
+  background: rgba(8, 6, 5, 0.62);
+  border-color: rgba(226, 181, 82, 0.34);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lan-input:focus,
+.lan-select:focus {
+  border-color: #f8dd82;
+  box-shadow: 0 0 0 2.5px rgba(244, 206, 104, 0.22);
+}
+
+.lan-room-banner {
+  background: linear-gradient(135deg, rgba(212, 163, 59, 0.18), rgba(124, 48, 22, 0.16));
+  border-color: rgba(244, 206, 104, 0.46);
+}
+
+/* =========================================================================
+   10. 移动端竖屏 & 横屏精细适配（护航零溢出）
+   ========================================================================= */
+@media (max-width: 640px) {
+  html,
+  body {
+    background: #100907;
+  }
+
+  .controls-bar {
+    background: linear-gradient(180deg, #1d120c, #110b08);
+  }
+
+  .brand-home-btn {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border-radius: 8px;
+  }
+
+  .brand-sub {
+    display: none !important;
+  }
+
+  .stat-value {
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+
+  .start-menu-panel {
+    padding: 18px 16px 16px;
+    border-radius: 20px;
+    gap: 13px;
+  }
+
+  .start-menu-logo-wrap {
+    width: 58px;
+    height: 58px;
+    flex: 0 0 58px;
+  }
+
+  .start-menu-title {
+    font-size: 1.35rem;
+  }
+
+  .start-hero-btn {
+    padding: 14px 14px;
+    gap: 11px;
+  }
+
+  .pot-coin {
+    font-size: 0.75rem;
+  }
+
+  /* 竖屏德州牌桌精确防遮挡：左右 AI 座位适度上提收窄，中央底池与公共牌居中留足呼吸区 */
+  .holdem-table:not(.lan-table) .seat-pos-1,
+  .holdem-table:not(.lan-table) .seat-pos-3 {
+    top: 17.5%;
+    width: 104px;
+    padding: 4px 5px;
+    gap: 3px;
+  }
+
+  .holdem-table:not(.lan-table) .seat-pos-2 {
+    top: 2.2%;
+    width: 112px;
+    padding: 4px 5px;
+    gap: 3px;
+  }
+
+  .holdem-table:not(.lan-table) .holdem-center {
+    top: 53%;
+    z-index: 8;
+    gap: 7px;
+  }
+
+  .holdem-table .pot-pill {
+    padding: 3px 12px;
+    gap: 6px;
+  }
+
+  .holdem-table .pot-value {
+    font-size: 0.92rem;
+  }
+
+  .player-seat-wrap {
+    bottom: 2.8%;
+  }
+
+  .player-seat-wrap .seat {
+    width: 232px;
+    padding: 6px 10px 6px;
+    gap: 4px;
+  }
+
+  .seat-handname:not(.show) {
+    display: none;
+  }
+
+  /* 5 个模式按钮竖屏舒适排布不挤压 */
+  .mode-switch {
+    gap: 3px !important;
+    padding: 3px !important;
+  }
+
+  .mode-switch .mode-btn {
+    flex: 1 1 auto !important;
+    padding: 5px 5px !important;
+    gap: 3px !important;
+    font-size: 0.68rem !important;
+  }
+
+  .mode-switch .mode-suit {
+    font-size: 0.82rem !important;
+  }
+}
+
+@media (orientation: landscape) and (min-height: 200px) and (max-height: 540px) {
+  .mode-switch .mode-btn {
+    padding: 2px 6px !important;
+    gap: 2px !important;
+    font-size: 0.62rem !important;
+  }
+  .brand-home-btn {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    border-radius: 6px;
+  }
+
+  .brand-sub {
+    display: none !important;
+  }
+
+  .stat-value {
+    white-space: nowrap;
+  }
+
+  .pot-coin {
+    font-size: 0.62rem;
+  }
+
+  .start-menu-panel {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+
+  .start-menu-hero {
+    padding-bottom: 8px;
+  }
+
+  .start-menu-logo-wrap {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+  }
+
+  .start-hero-btn {
+    padding: 10px 14px;
+  }
+}

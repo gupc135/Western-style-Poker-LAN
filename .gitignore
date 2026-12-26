@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Logs & runtime
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Environment & local overrides
+.env
+.env.local
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pem
+*.p12
+*.apk
+*.apk.idsig
+*.aab
+keystore.properties
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+
+# Android build artifacts & auto-synced web assets
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/web/
+android/.cxx/
+
+# Runtime cloud save data
+data/
+profiles.json
+profiles.json.*
+

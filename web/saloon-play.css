@@ -1,0 +1,108 @@
+/* Practice save chooser and saloon side tables */
+#save-status {font-size:11px;color:#f9ca7e;white-space:normal}
+.trail-solo h3 {font:700 15px/1.6 var(--sign-type);letter-spacing:.15em;color:var(--trail-gold);margin:12px 0 6px}
+.trail-solo h2 {margin:0 0 6px}
+.trail-games button {padding:10px 2px 10px 23%;font-size:clamp(14px,3.6vw,16px)}
+.trail-games button:last-child:nth-child(odd) {grid-column:1/-1;padding-left:12%}
+.trail-games button:last-child:nth-child(odd) b {left:4.5%}
+.show-solo .trail-menu {padding-block:24px;justify-content:center}
+.show-solo .start-menu-backdrop {box-shadow:inset 0 0 0 100vmax #08122182}
+@media (min-width:640px) and (max-height:620px) {
+  .show-solo .trail-menu {width:88vw;padding-block:8px}
+  .trail-solo .trail-games {grid-template-columns:repeat(4,1fr)}
+  .trail-solo .trail-games button:last-child:nth-child(odd) {grid-column:1;padding-left:23%}
+  .trail-solo .trail-games button:last-child:nth-child(odd) b {left:9%}
+}
+#resume-dialog:not([hidden]) {
+  position:fixed;inset:0;z-index:15000;display:grid;place-items:safe center;overflow:auto;
+  padding:18px;color:#ffedcf;background:linear-gradient(#081728b9,#081728f5),url("art/frontier.png") center/cover;
+}
+.resume-box {
+  border:1px solid #cfa169;border-radius:16px;padding:clamp(18px,4vw,32px);width:min(420px,94vw);
+  box-shadow:0 16px 60px #03081195,inset 0 0 0 5px #142537,inset 0 0 0 6px #b886464c;
+  background:linear-gradient(155deg,#1f3446,#0e1c2a);text-align:center;
+}
+.resume-box small,.saloon-board header small {font:700 12px Georgia,serif;letter-spacing:2px;color:#ffc470}
+.resume-box h2,.saloon-board h2 {font:900 clamp(23px,5vw,32px)/1.4 var(--sign-type);margin:5px 0;text-shadow:0 2px #733b20}
+.resume-box p,.saloon-how {font-size:13px;line-height:1.65;color:#e3d6c8}
+.resume-actions {display:grid;gap:10px;margin-top:20px}
+.resume-box button,.saloon-choices button {
+  border:1px solid #c79858;background:#192e42;color:#ffebcb;border-radius:9px;
+  min-height:46px;padding:10px 18px;font-size:16px;font-weight:700;line-height:1.4;cursor:pointer;
+}
+.resume-box button span {display:block;font-size:12px;font-weight:500;margin-top:4px}
+.resume-box button.gold,.saloon-choices button {background:linear-gradient(#ffda91,#ecac52);color:#3d2415;box-shadow:inset 0 0 0 3px #fff6ba40,0 3px #965426;font-weight:bold}
+.resume-box .quiet {background:none;color:#f2c384;border:none;font-size:14px}
+.saloon-choices button:disabled {opacity:.45}
+.resume-box button:active,.saloon-choices button:active {transform:translateY(2px)}
+.casino-app.saloon-mini .controls-bar {display:none!important}
+.casino-app.saloon-mini .table-wrapper {display:flex;flex:1;min-height:0;overflow:auto;align-items:stretch}
+.saloon-mini #knife-view.active,.saloon-mini #domino-view.active {width:100%;min-width:0;display:flex;overflow:auto;align-items:center;padding:6px 0}
+.saloon-board {
+  position:relative;width:min(100%,900px);margin:auto;display:grid;gap:12px;
+  text-align:center;padding:clamp(12px,2.4vw,28px);color:#fff1d5;border:1px solid #c09256;border-radius:16px;
+  box-shadow:0 14px 36px #0006,inset 0 0 0 4px #31281f,inset 0 0 0 5px #bd8c516e;
+  background:radial-gradient(ellipse at top,#235149,#0a2726 92%);
+}
+.saloon-board header,.bone-rival,.bone-track,.saloon-choices,.bone-hand {display:flex;align-items:center;gap:10px;justify-content:center}
+.saloon-board header {text-align:left;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #e1be744d;padding-bottom:6px}
+.saloon-board strong,.knife-stats,.bone-track b {font-weight:700;font-size:clamp(14px,2vw,18px);color:#ffca7c}
+.saloon-play {display:grid;gap:12px;min-width:0}
+.saloon-play p,.saloon-choices,.saloon-how {margin:0}
+.saloon-play p,.saloon-choices {font-size:15px;line-height:1.5}
+.saloon-choices {min-height:48px;color:#ffcb83}
+.saloon-how {max-width:52em;margin:auto}
+.bone-rival {min-height:36px;flex-wrap:wrap}
+.bone-rival div {display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap;--unit:18px}
+.bone-rival div>i {width:16px;height:30px;border-radius:3px;background:repeating-linear-gradient(45deg,#473325 0 3px,#966540 3px 5px);border:1px solid #ffc570}
+.bone-track {background:#051d1db3;box-shadow:inset 0 5px 15px #0004;border:1px solid #558a7566;border-radius:12px;padding:8px 6px;min-width:0}
+.bone-track b {border-radius:50%;background:#6e4a27;flex:0 0 30px;line-height:30px;font-family:Georgia}
+.bone-chain {flex:1;min-width:0;display:flex;align-items:center;justify-content:safe center;gap:3px;overflow:auto;min-height:76px;font-size:13px;color:#d2c7aa;--unit:clamp(23px,4vw,33px)}
+.bone {display:inline-flex;flex:none;background:linear-gradient(150deg,#fff9e0,#e3d2a0);padding:2px;border-radius:5px;box-shadow:0 3px #ae8653,0 5px 7px #120b0990}
+.bone-half {display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:var(--unit);height:var(--unit);place-items:center;padding:6%}
+.bone-half i {width:80%;aspect-ratio:1;background:#26201c;border-radius:50%}
+.bone-half+.bone-half {border-left:1px solid #85664f}
+.bone-hand {flex-wrap:wrap;--unit:clamp(26px,6vw,40px);padding:6px 0;gap:clamp(4px,1vw,10px)}
+.bone-hand button {border:0;padding:2px;border-radius:6px;cursor:pointer;background:transparent}
+.bone-hand .bone {flex-direction:column}
+.bone-hand .bone-half+.bone-half {border:0;border-top:1px solid #85664f}
+.bone-hand button:disabled {opacity:.47;cursor:default}
+.bone-hand button:not(:disabled) {box-shadow:0 0 0 1px #ffd586}
+.bone-hand button.pick,.bone-hand button:not(:disabled):hover {transform:translateY(-5px);box-shadow:0 0 0 3px #fcae42}
+#knife-view .saloon-board {background:linear-gradient(155deg,#382423,#1b202c)}
+.quick-clock {width:100%;height:6px;border-radius:5px;background:#100c0b;overflow:hidden}
+.quick-clock i {height:100%;display:block;background:linear-gradient(90deg,#ec6950,#ffdc80);transform-origin:left}
+.knife-desk {position:relative;width:min(100%,605px);aspect-ratio:500/228;margin:0 auto;overflow:hidden;border-radius:10px;
+  background:repeating-linear-gradient(2deg,#1d100948 0 1px,transparent 2px 7px),repeating-linear-gradient(#72412b,#573222 48px,#2b1912 50px);
+  box-shadow:inset 0 4px 24px #140803aa;border:1px solid #cb97595e}
+.knife-hand {position:absolute;inset:auto 0 0;width:100%;height:92%}
+.knife-desk button {
+  position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);touch-action:manipulation;
+  width:clamp(36px,12%,58px);aspect-ratio:1;border-radius:50%;background:#201715eb;color:#efc493;border:2px solid #b08558;
+  font:700 clamp(15px,3vw,22px) Georgia;cursor:pointer;
+}
+.knife-desk [data-gap="0"] {left:15%;top:29%}
+.knife-desk [data-gap="1"] {left:30%;top:25%}
+.knife-desk [data-gap="2"] {left:49%;top:25%}
+.knife-desk [data-gap="3"] {left:66%;top:32%}
+.knife-desk [data-gap="4"] {left:87%;top:53%}
+.knife-desk button.lit {background:#ffd682;color:#251012;border-color:#fff8e4;box-shadow:0 0 0 5px #fdb44769,0 0 25px #ffc266}
+.quick-blade {position:absolute;height:155%;left:30%;bottom:45%;pointer-events:none;z-index:2;animation:knife-tap .23s ease-out both}
+@keyframes knife-tap {from {transform:translateY(-30%) rotate(22deg)} 40%{transform:translateY(0)} to {transform:translateY(-10%);opacity:0}}
+@media (max-height:520px) and (orientation:landscape) {
+  .saloon-board {grid-template-columns:minmax(0,1fr) 28%;gap:6px 14px;padding:12px 16px}
+  .saloon-play {grid-area:1/1/4/2;gap:5px;align-self:center}
+  .saloon-board header {gap:4px}
+  .saloon-board header small {display:none}
+  .saloon-board h2 {font-size:19px;margin:0}
+  .saloon-how {font-size:11px}
+  .saloon-choices {font-size:13px;flex-wrap:wrap}
+  .saloon-choices button {min-height:38px;font-size:13px;padding:6px 10px}
+  .bone-chain {min-height:42px}
+  .bone-hand {--unit:25px}
+  .knife-desk {max-width:90vh}
+  .resume-box {padding:14px}
+  .resume-actions {gap:7px;margin-top:12px}
+  .resume-actions button {padding:5px;min-height:36px}
+}
+@media (prefers-reduced-motion:reduce) {.quick-blade {animation:none}}
