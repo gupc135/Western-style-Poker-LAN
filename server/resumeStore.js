@@ -4,7 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ProfileError } = require("./profileStore");
 
-const MODES = new Set(["blackjack", "holdem", "doudizhu", "niuniu", "zhajinhua", "tuolaji", "tractor", "domino", "knife", "guandan", "bridge"]);
+const Mahjong = require("../web/js/games/mahjongCore");
+const Bluff = require("../web/js/games/bluffCore");
+const MODES = new Set([...Bluff.modes,...Mahjong.modes, "blackjack", "holdem", "doudizhu", "niuniu", "zhajinhua", "tuolaji", "tractor", "domino", "knife", "guandan", "bridge", "gambler"]);
+const Gambler = require("../web/js/games/gamblerCore");
 const MAX_SLOT = 96 * 1024;
 function invalid() {
   throw new ProfileError("INVALID_SAVE", "牌局存档格式有误");
@@ -58,6 +61,15 @@ class ResumeStore {
         typeof slot.state?.phase !== "string") invalid();
     const data = { v: 1, mode, id: slot.id, at: slot.at, info: slot.info, state: slot.state };
     checkData(data);
+    if (Bluff.modes.includes(mode)) {
+      try { Bluff.restore(data.state,mode); } catch { invalid(); }
+    }
+    if (Mahjong.modes.includes(mode)) {
+      try { Mahjong.restore(data.state,mode); } catch { invalid(); }
+    }
+    if (mode === "gambler") {
+      try { Gambler.restore(data.state); } catch { invalid(); }
+    }
     if (Buffer.byteLength(JSON.stringify(data)) > MAX_SLOT) invalid();
     if (current?.id === data.id) return current;
     if ((current?.id || null) !== base) {

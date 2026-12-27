@@ -63,7 +63,9 @@ class LanStaticHost(
                 reuseAddress = true
             }
             serverSocket = socket
-            roomManager = LanRoomManager()
+            roomManager = LanRoomManager(mahjongSource = { name ->
+                assets.open("web/js/games/$name.js").bufferedReader().use { it.readText() }
+            })
             running.set(true)
 
             val workers = ThreadPoolExecutor(
@@ -244,7 +246,7 @@ class LanStaticHost(
 
                 if (decodedPath == "/api/rooms") {
                     val roomsArr = roomManager?.listRoomsJson() ?: org.json.JSONArray()
-                    val bodyJson = JSONObject().put("rooms", roomsArr)
+                    val bodyJson = LanParty.advertise(JSONObject().put("rooms", roomsArr))
                     writeResponse(
                         output,
                         200,
@@ -540,6 +542,7 @@ class LanStaticHost(
             lower.endsWith(".js") || lower.endsWith(".mjs") -> "application/javascript; charset=utf-8"
             lower.endsWith(".json") -> "application/json; charset=utf-8"
             lower.endsWith(".png") -> "image/png"
+            lower.endsWith(".webp") -> "image/webp"
             lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
             lower.endsWith(".svg") -> "image/svg+xml"
             lower.endsWith(".ico") -> "image/x-icon"
@@ -563,15 +566,18 @@ class LanStaticHost(
             "(rmnet|ccmni|pdp|tun|tap|ppp|tailscale|wg|wireguard|zerotier|dummy|veth|docker|clash|utun|ipsec|epdg)",
             RegexOption.IGNORE_CASE,
         )
+        private val HOTSPOT_REGEX = Regex("^(ap[0-9_]|ap$|swlan|softap|wlan[0-9]+[-_]ap).*", RegexOption.IGNORE_CASE)
         private val PREFERRED_WLAN_REGEX = Regex("^(wlan|ap|swlan|softap|wifi|p2p).*", RegexOption.IGNORE_CASE)
         private val SECONDARY_LAN_REGEX = Regex("^(eth|en|usb|rndis).*", RegexOption.IGNORE_CASE)
 
         /**
          * 优先选取无线与手机热点网卡（wlan/ap/swlan），过滤蜂窝/隧道/虚拟网卡（rmnet/ccmni/tun/tailscale/dummy）。
          */
-        fun getLocalIpv4(): String? {
+        fun getLocalIpv4(): String? = getLocalIpv4Candidates().firstOrNull()
+
+        fun getLocalIpv4Candidates(): List<String> {
             return try {
-                val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
+                val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
                 val candidates = mutableListOf<Pair<Int, String>>()
                 for (ni in interfaces) {
                     if (!ni.isUp || ni.isLoopback || ni.isVirtual) continue
@@ -584,6 +590,7 @@ class LanStaticHost(
                         if (isCgnatAddress(ip)) continue
 
                         val baseScore = when {
+                            HOTSPOT_REGEX.matches(name) -> 130
                             PREFERRED_WLAN_REGEX.matches(name) -> 100
                             SECONDARY_LAN_REGEX.matches(name) -> 60
                             else -> 30
@@ -592,9 +599,9 @@ class LanStaticHost(
                         candidates.add((baseScore + privateBonus) to ip)
                     }
                 }
-                candidates.maxByOrNull { it.first }?.second
+                candidates.sortedByDescending { it.first }.map { it.second }.distinct()
             } catch (_: Exception) {
-                null
+                emptyList()
             }
         }
 

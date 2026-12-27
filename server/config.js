@@ -2,7 +2,7 @@
 
 const path = require("path");
 
-const SERVER_VERSION = "2.7.0";
+const SERVER_VERSION = "3.0.0";
 
 const DEFAULT_PORT = Number(process.env.PORT) || 3000;
 const DEFAULT_HOST = "0.0.0.0";

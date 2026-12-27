@@ -10,25 +10,37 @@
    - 断线自动退避重连后无缝恢复房间会话
    ========================================================= */
 
+import { installPartyPanel } from "./party.js";
+import { applySalon,groupCatalog } from "../shared/salons.js";
 import { syncCardsIncremental } from "../shared/cards.js";
 import { DoudizhuView } from "../games/doudizhuView.js";
 import { NiuNiuView } from "../games/niuniuView.js";
 import { ZhajinhuaView } from "../games/zhajinhuaView.js";
 import { TuolajiView } from "../games/tuolajiView.js";
 import { TractorView } from "../games/tractorView.js";
+import { BluffModes, bluffTable } from "../games/bluffView.js";
+import { MahjongModes, mahjongTable } from "../games/mahjongView.js";
 import { guandanTable, bridgeTable } from "../games/partnershipView.js";
 import { LanWsClient, LanNetUtil } from "./wsClient.js";
 import { ProfileClient } from "../shared/profileClient.js";
 
+const isBluff = mode => BluffModes.includes(mode);
+const isPointsTable = mode => MahjongModes.includes(mode) || isBluff(mode);
+const pointRules = {...globalThis.MahjongCore.configs,...globalThis.BluffCore.configs};
 const GAME_META = {
-  holdem: { name: "德州扑克", short: "德州", icon: "🤠", theme: "western" },
-  doudizhu: { name: "欢乐斗地主", short: "斗地主", icon: "🃏", theme: "chinese" },
-  niuniu: { name: "明牌斗牛", short: "斗牛", icon: "🐂", theme: "chinese" },
-  zhajinhua: { name: "经典炸金花", short: "炸金花", icon: "💰", theme: "chinese" },
-  tuolaji: { name: "拖拉机", short: "拖拉机", icon: "🚜", theme: "chinese" },
-  tractor: { name: "升级 80 分", short: "升级80", icon: "🏆", theme: "chinese" },
-  guandan: { name: "掼蛋", short: "掼蛋", icon: "♥", theme: "chinese" },
-  bridge: { name: "桥牌", short: "桥牌", icon: "♠", theme: "western" },
+  ...Object.fromEntries(BluffModes.map(type=>[type,{name:pointRules[type].name,short:pointRules[type].name,icon:"🎲"}])),
+  ...Object.fromEntries(MahjongModes.map(type=>{
+    const name=pointRules[type].name;
+    return [type,{name,short:name,icon:"🀄"}];
+  })),
+  holdem: { name: "德州扑克", short: "德州", icon: "🤠" },
+  doudizhu: { name: "欢乐斗地主", short: "斗地主", icon: "🃏" },
+  niuniu: { name: "明牌斗牛", short: "斗牛", icon: "🐂" },
+  zhajinhua: { name: "经典炸金花", short: "炸金花", icon: "💰" },
+  tuolaji: { name: "拖拉机", short: "拖拉机", icon: "🚜" },
+  tractor: { name: "升级 80 分", short: "升级80", icon: "🏆" },
+  guandan: { name: "掼蛋", short: "掼蛋", icon: "♥" },
+  bridge: { name: "桥牌", short: "桥牌", icon: "♠" },
 };
 
 function normalizeGameType(raw) {
@@ -252,20 +264,40 @@ let showdownDismissedHand = -1;
 
 // 多玩法创建与舞台状态
 let selectedCreateGame = "holdem";
+let partyPanel, partyModes = [];
+function advertiseParty(capabilities) {
+  partyModes = capabilities?.partyVersion === 1 && Array.isArray(capabilities.partyModes)
+    ? capabilities.partyModes : [];
+  if (!room) syncPartyChoice();
+}
+function syncPartyChoice() {
+  const available = partyModes.includes(selectedCreateGame);
+  const choice = document.getElementById("party-create");
+  if (!available) choice.checked = false;
+  document.getElementById("party-choice").classList.toggle("hidden", !available);
+  el.createBtn.textContent = choice.checked ? "创建聚会房" : "创建房间";
+  document.querySelector("#party-choice b").textContent = client?.phoneHost ? "热点聚会房 · 试玩" : "聚会房 · 试玩";
+  el.createWalletMode.disabled = choice.checked || selectedCreateGame === "bridge" || isPointsTable(selectedCreateGame);
+  if (el.createWalletMode.disabled) el.createWalletMode.value = "casual";
+}
 let lanDdzView = null;
 let lanNnView = null;
 let lanZjhView = null;
 let lanTljView = null;
 let lanTrcView = null;
-const teamGame = mode => mode==="guandan" || mode==="bridge";
+const teamGame = mode => mode==="guandan" || mode==="bridge" || isPointsTable(mode);
+function showPointOptions(type, chips, group){
+  const cfg=isPointsTable(type)?pointRules[type]:null;
+  chips.closest(".lan-field").classList.toggle("hidden",!!cfg);
+  const note=document.getElementById("lan-"+group+"-mahjong-note");
+  note.classList.toggle("hidden",!cfg);
+  if(cfg)note.textContent=cfg.seats+" 人积分桌 · "+cfg.desc+"。空位由 AI 补齐，不计酒馆金币。";
+}
 let pairedView = null, pairedMode = null;
 const ddzAlertedMap = new Map();
 
 function syncLanBgmTheme(gameType) {
-  const s = sound();
-  if (s && typeof s.setBgmTheme === "function") {
-    s.setBgmTheme(getGameMeta(gameType).theme);
-  }
+  if(active)applySalon(gameType,sound());
 }
 
 function syncLanStage(stageMode) {
@@ -280,6 +312,8 @@ function syncLanStage(stageMode) {
   if (el.lanTrcStage) el.lanTrcStage.classList.toggle("hidden", mode !== "tractor");
   el.guandanStage.classList.toggle("hidden", mode !== "guandan");
   el.bridgeStage.classList.toggle("hidden", mode !== "bridge");
+  el.mahjongStage.classList.toggle("hidden", !MahjongModes.includes(mode));
+  el.bluffStage.classList.toggle("hidden", !isBluff(mode));
   if (mode !== pairedMode && pairedView) {
     pairedView.destroy();
     pairedView = null;
@@ -338,6 +372,8 @@ function cacheEls() {
     lanTrcStage: document.getElementById("lan-tractor-stage"),
     guandanStage: document.getElementById("lan-guandan-stage"),
     bridgeStage: document.getElementById("lan-bridge-stage"),
+    bluffStage: document.getElementById("lan-bluff-stage"),
+    mahjongStage: document.getElementById("lan-mahjong-stage"),
     lanHoldemControls: document.getElementById("lan-holdem-controls"),
     lanDdzControls: document.getElementById("lan-doudizhu-controls"),
     lanNnControls: document.getElementById("lan-niuniu-controls"),
@@ -433,6 +469,8 @@ function cacheEls() {
     turnTimerLabel: document.getElementById("lan-turn-timer-label"),
     turnTimerFill: document.getElementById("lan-turn-timer-fill"),
     emoteBar: document.getElementById("lan-emote-bar"),
+    giftButton: document.getElementById("lan-gifts-open"),
+    giftDialog: document.getElementById("lan-gifts"),
     foldBtn: document.getElementById("lan-hd-fold"),
     callBtn: document.getElementById("lan-hd-call"),
     raiseBtn: document.getElementById("lan-hd-raise"),
@@ -461,6 +499,8 @@ function updateConnPill(state, text) {
 
 function updateTopBar() {
   if (!active || !window.CasinoShell) return;
+  el.giftButton.classList.toggle("hidden", !room || !!room.party || !ProfileClient.isTrustedCloudTarget(client.url));
+  if (!room && el.giftDialog.open) el.giftDialog.close();
   const me =
     (game && game.seats && game.seats.find((s) => s.playerId === myPlayerId)) ||
     (room && room.seats && room.seats.find((s) => s.playerId === myPlayerId));
@@ -469,6 +509,11 @@ function updateTopBar() {
     (game && game.gameType) || (room && room.config && room.config.gameType) || "holdem"
   );
   const meta = getGameMeta(gType);
+  if (isPointsTable(gType) && room) {
+    const points=game?.table?.players[game.mySeat]?.score ?? 0;
+    window.CasinoShell.setStats(meta.name, points+" 分", game?.roomSaved?"房间 · 已云存":"房间号",room.roomCode);
+    return;
+  }
   if (gType === "bridge" && room) {
     const totals = game?.totals || [0, 0];
     window.CasinoShell.setStats("南北 / 东西", totals.join(" ∶ "), "桥牌 · 定约计分", "房号 " + room.roomCode);
@@ -489,6 +534,7 @@ function updateTopBar() {
 
 function syncCreateFormForGame(gameType) {
   selectedCreateGame = normalizeGameType(gameType);
+  if(!room)syncLanBgmTheme(selectedCreateGame);
   if (el.createGamePicker) {
     el.createGamePicker.querySelectorAll(".lan-game-opt").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.game === selectedCreateGame);
@@ -498,18 +544,16 @@ function syncCreateFormForGame(gameType) {
   const isDdz = selectedCreateGame === "doudizhu";
   const isTuolaji = selectedCreateGame === "tuolaji";
   const isFixedFour = ["tractor","guandan","bridge"].includes(selectedCreateGame);
-  if (el.createWalletMode) {
-    el.createWalletMode.disabled = selectedCreateGame === "bridge";
-    if (selectedCreateGame === "bridge") el.createWalletMode.value = "casual";
-  }
-  const fixedSeats = isDdz || isFixedFour;
+  syncPartyChoice();
+  const fixedSeats = isDdz || isFixedFour || isPointsTable(selectedCreateGame);
+  showPointOptions(selectedCreateGame,el.createChips,"create");
   if (el.createDdzModeGroup) el.createDdzModeGroup.classList.toggle("hidden", !isDdz);
   if (el.createTuolajiModeGroup) el.createTuolajiModeGroup.classList.toggle("hidden", !isTuolaji);
   if (el.createDdzNote) el.createDdzNote.classList.toggle("hidden", !isDdz);
   if (el.createTractorNote) el.createTractorNote.classList.toggle("hidden", !isFixedFour);
   if (el.createSeatsGroup) el.createSeatsGroup.classList.toggle("hidden", fixedSeats);
   if (el.createBlindsGroup) el.createBlindsGroup.classList.toggle("hidden", !isHoldem);
-  if (el.createBaseBetGroup) el.createBaseBetGroup.classList.toggle("hidden", isHoldem || selectedCreateGame === "bridge");
+  if (el.createBaseBetGroup) el.createBaseBetGroup.classList.toggle("hidden", isHoldem || (selectedCreateGame === "bridge" || isPointsTable(selectedCreateGame)));
   if (el.createAiToggleRow) el.createAiToggleRow.classList.toggle("hidden", fixedSeats);
   if (el.createBaseBetLabel) {
     el.createBaseBetLabel.textContent = isDdz || isFixedFour ? "底分（baseBet）" : "底注（baseBet）";
@@ -522,6 +566,10 @@ function syncCreateFormForGame(gameType) {
 function syncHostConfigFormForGame(gameType) {
   const gType = normalizeGameType(gameType);
   if (el.cfgGamePicker) {
+    // Aggregated choices and capacity checks are provided in the party report.
+    el.cfgGamePicker.closest(".lan-field").classList.toggle("hidden", !!room?.party);
+    el.cfgGamePicker.closest("details").querySelector("summary").textContent =
+      room?.party ? "聚会房间设置" : "切换玩法与房间设置";
     el.cfgGamePicker.querySelectorAll(".lan-game-opt").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.game === gType);
     });
@@ -531,17 +579,18 @@ function syncHostConfigFormForGame(gameType) {
   const isTuolaji = gType === "tuolaji";
   const isFixedFour = ["tractor","guandan","bridge"].includes(gType);
   if (el.cfgWalletMode) {
-    el.cfgWalletMode.disabled = gType === "bridge";
-    if (gType === "bridge") el.cfgWalletMode.value = "casual";
+    el.cfgWalletMode.disabled = !!room?.party || gType === "bridge" || isPointsTable(gType);
+    if (el.cfgWalletMode.disabled) el.cfgWalletMode.value = "casual";
   }
-  const fixedSeats = isDdz || isFixedFour;
+  const fixedSeats = isDdz || isFixedFour || isPointsTable(gType);
+  showPointOptions(gType,el.cfgChips,"cfg");
   if (el.cfgDdzModeGroup) el.cfgDdzModeGroup.classList.toggle("hidden", !isDdz);
   if (el.cfgTuolajiModeGroup) el.cfgTuolajiModeGroup.classList.toggle("hidden", !isTuolaji);
   if (el.cfgDdzNote) el.cfgDdzNote.classList.toggle("hidden", !isDdz);
   if (el.cfgTractorNote) el.cfgTractorNote.classList.toggle("hidden", !isFixedFour);
   if (el.cfgSeatsGroup) el.cfgSeatsGroup.classList.toggle("hidden", fixedSeats);
   if (el.cfgBlindsGroup) el.cfgBlindsGroup.classList.toggle("hidden", !isHoldem);
-  if (el.cfgBaseBetGroup) el.cfgBaseBetGroup.classList.toggle("hidden", isHoldem || gType === "bridge");
+  if (el.cfgBaseBetGroup) el.cfgBaseBetGroup.classList.toggle("hidden", isHoldem || gType === "bridge" || isPointsTable(gType));
   if (el.cfgAiToggleRow) el.cfgAiToggleRow.classList.toggle("hidden", fixedSeats);
   if (el.cfgBaseBetLabel) {
     el.cfgBaseBetLabel.textContent = isDdz || isFixedFour ? "底分（baseBet）" : "底注（baseBet）";
@@ -595,30 +644,58 @@ function renderEmoteBar() {
     btn.addEventListener("click", () => handleSendEmote(item.emoji, item.text));
     el.emoteBar.appendChild(btn);
   });
-  const fxItems = [
-    { id: "buy_drink", icon: "🥃", label: "请喝酒 $30" },
-    { id: "throw_tomato", icon: "🍅", label: "扔番茄 $20" },
-    { id: "throw_boot", icon: "👢", label: "扔靴子 $25" },
-    { id: "send_rose", icon: "🌹", label: "送玫瑰 $50" },
-    { id: "coin_rain", icon: "✨", label: "金币雨 $200" },
-  ];
-  fxItems.forEach((fx) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "lan-emote-btn";
-    btn.title = fx.label;
-    btn.textContent = fx.icon;
-    btn.addEventListener("click", () => {
-      if (!client || !client.isOpen() || !room) return;
-      const tok = ProfileClient.getTokenForTarget(client.url);
-      if (!tok) {
-        toast("互动道具仅支持在已登录的可信云服务器使用", 2800);
-        return;
-      }
-      client.send("send_interaction", { interactionId: fx.id, authToken: tok });
-    });
-    el.emoteBar.appendChild(btn);
-  });
+}
+
+// Paid reactions remain separate from free emotes. Only resolve the trusted
+// session again at confirmation, after checking that the room is unchanged.
+function openGifts() {
+  if (!active || !client?.isOpen() || !room || el.giftDialog.open) return;
+  const token = ProfileClient.getTokenForTarget(client.url);
+  if (!token) return toast("请先登录，并在对应的云服务器房间使用互动道具", 2800);
+  const items = ProfileClient.getCatalog()?.interactions;
+  if (!items?.length) return toast("道具清单暂时不可用，请稍后再试");
+  const code = room.roomCode, player = myPlayerId;
+  const dialog = el.giftDialog;
+  const list = dialog.querySelector(".gift-list");
+  const hint = dialog.querySelector(".gift-info");
+  const buy = dialog.querySelector(".gift-send");
+  const cash = ProfileClient.getCash();
+  dialog.querySelector(".gift-cash").textContent = "随身 $" + cash.toLocaleString("en-US");
+  list.replaceChildren();
+  hint.textContent = "先选道具查看效果，确认发送才会扣费。";
+  buy.disabled = true;
+  buy.textContent = "选择道具";
+  let chosen = null;
+  for (const item of items) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.gift = item.id;
+    button.setAttribute("aria-pressed","false");
+    for (const [tag, text] of [["span",item.icon],["b",item.name],["small","$"+item.cost+" / 次"]]) {
+      const line = document.createElement(tag);
+      line.textContent = text;
+      button.append(line);
+    }
+    button.onclick = () => {
+      chosen = item;
+      for (const node of list.children) node.setAttribute("aria-pressed", String(node === button));
+      hint.textContent = item.icon + "　" + item.text;
+      buy.disabled = cash < item.cost;
+      buy.textContent = buy.disabled ? "随身金币不足" : "花 $" + item.cost + " 发送「" + item.name + "」";
+    };
+    list.append(button);
+  }
+  buy.onclick = () => {
+    if (!chosen || buy.disabled) return;
+    buy.disabled = true;
+    dialog.close();
+    if (!active || !client?.isOpen() || code !== room?.roomCode || player !== myPlayerId ||
+        token !== ProfileClient.getTokenForTarget(client.url)) return toast("房间或账号已变更，未发送道具");
+    if (ProfileClient.getCash() < chosen.cost) return toast("随身金币不足");
+    client.send("send_interaction", { interactionId: chosen.id, authToken: token });
+  };
+  dialog.showModal();
+  dialog.scrollTop = 0;
 }
 
 function showInteractionFx(fx) {
@@ -729,7 +806,7 @@ function renderRoomList() {
     const stakeTag = document.createElement("span");
     stakeTag.className = "lan-room-tag";
     stakeTag.textContent =
-      gType === "bridge" ? "定约计分" : gType === "holdem"
+      isPointsTable(gType) ? "本桌积分" : gType === "bridge" ? "定约计分" : gType === "holdem"
         ? `盲注 ${item.smallBlind ?? 10}/${item.bigBlind ?? 20}`
         : gType === "doudizhu"
           ? `底分 ${formatMoney(item.baseBet ?? 10)}`
@@ -816,6 +893,8 @@ async function fetchRoomsFromHttp() {
       return false;
     }
     const data = await resp.json();
+    if (httpBase !== roomOrigin()) return false;
+    advertiseParty(data);
     const list = Array.isArray(data) ? data : Array.isArray(data && data.rooms) ? data.rooms : [];
     roomListItems = list;
     return true;
@@ -894,9 +973,11 @@ function stopRoomListPolling() {
    大厅渲染
    ========================================================= */
 function renderLobby() {
+  partyPanel.sync(room, myPlayerId);
   if (!room) {
+    syncPartyChoice();
     syncLanStage("lobby");
-    syncLanBgmTheme("holdem");
+    syncLanBgmTheme(selectedCreateGame);
     el.lobbyOverlay.classList.remove("hidden");
     el.entryPanel.classList.remove("hidden");
     syncTavernBannerAndFelt();
@@ -910,7 +991,7 @@ function renderLobby() {
     const saved = savedForHost(el.serverUrlInput.value);
     if (saved && saved.roomCode && saved.reconnectToken) {
       el.reconnectBtn.classList.remove("hidden");
-      el.reconnectBtn.textContent = `重连上次房间 (${saved.roomCode})`;
+      el.reconnectBtn.textContent = (saved.partyId ? "回到聚会" : "重连上次房间") + " (" + saved.roomCode + ")";
     } else {
       el.reconnectBtn.classList.add("hidden");
     }
@@ -949,7 +1030,9 @@ function renderLobby() {
     if (el.roomSummary) {
     const cfg = room.config || {};
     const walletTag = cfg.walletMode === "real" ? " · 💰金币房(计云现金)" : " · 🎲娱乐房(不计云金币)";
-    if (roomGameType === "bridge") {
+    if (isPointsTable(roomGameType)) {
+      el.roomSummary.textContent = gMeta.name+" · "+cfg.maxSeats+" 人积分桌 · 超时 "+formatTimeoutLabel(cfg.turnTimeoutSec ?? 30);
+    } else if (roomGameType === "bridge") {
       el.roomSummary.textContent = "桥牌 · 南北对东西 · 定约计分 · 超时 " + formatTimeoutLabel(cfg.turnTimeoutSec ?? 30);
     } else if (roomGameType === "guandan") {
       el.roomSummary.textContent = "掼蛋 · 对家组队 · 底分 " + cfg.baseBet + " · 超时 " + formatTimeoutLabel(cfg.turnTimeoutSec ?? 30) + walletTag;
@@ -968,6 +1051,7 @@ function renderLobby() {
     } else {
       el.roomSummary.textContent = `升级 80 分 · 4人2v2（双副牌108张） · 底分 ${formatMoney(cfg.baseBet ?? 10)} · 初始 ${formatMoney(cfg.startingChips)} · 超时 ${formatTimeoutLabel(cfg.turnTimeoutSec ?? 30)}${walletTag}`;
     }
+    if (room.party) el.roomSummary.textContent += " · 聚会只计桌分，断线保座 3 分钟";
   }
 
   const isHost = room.hostId === myPlayerId;
@@ -1046,6 +1130,7 @@ function renderLobby() {
 
   const me = room.seats.find((s) => s.playerId === myPlayerId);
   el.readyBtn.classList.toggle("hidden", isHost);
+  el.readyBtn.disabled = !!room.party?.waiting.length;
   if (me) {
     el.readyBtn.textContent = me.ready ? "取消准备" : "准备就绪";
   }
@@ -1654,8 +1739,11 @@ function parseBaseBet(baseBetEl, fallback = 10) {
 }
 
 async function handleCreateRoom() {
+  const party = document.getElementById("party-create").checked;
   try {
     await ensureConnected();
+    if (party && (!document.getElementById("party-create").checked || !partyModes.includes(selectedCreateGame)))
+      throw new Error("当前服务器未开放该玩法的聚会房");
     const { sb, bb, chips, turnTimeoutSec } = parseBlindAndChips(
       el.createSb,
       el.createBb,
@@ -1676,6 +1764,7 @@ async function handleCreateRoom() {
       return;
     }
     client.send("create_room", {
+      ...(party ? { party: true, partyVersion: 1 } : {}),
       nickname: el.nicknameInput.value.trim() || "亚瑟",
       avatar: selectedAvatar,
       gameType: gType,
@@ -1685,14 +1774,14 @@ async function handleCreateRoom() {
       authToken: trustedTok,
       tavernOwner: trustedTok && ProfileClient.getProfile() ? ProfileClient.getProfile().username : undefined,
       accessCode,
-      maxSeats: isDdz ? 3 : isFixedFour ? 4 : Number(el.createSeats.value),
+      maxSeats: isPointsTable(gType)?pointRules[gType].seats : isDdz ? 3 : isFixedFour ? 4 : Number(el.createSeats.value),
       smallBlind: sb,
       bigBlind: bb,
       baseBet,
       startingChips: chips,
       turnTimeoutSec,
-      fillWithAI: isDdz || isFixedFour ? true : el.createAiToggle.checked,
-      aiCount: isDdz ? 2 : isFixedFour ? 3 : el.createAiToggle.checked ? Number(el.createAiCount.value) : 0,
+      fillWithAI: isDdz || isFixedFour || isPointsTable(gType) ? true : el.createAiToggle.checked,
+      aiCount: isPointsTable(gType)?pointRules[gType].seats-1 : isDdz ? 2 : isFixedFour ? 3 : el.createAiToggle.checked ? Number(el.createAiCount.value) : 0,
     });
   } catch (err) {
     updateConnPill("error", "连接失败");
@@ -1720,6 +1809,7 @@ async function handleJoinRoom(useSavedToken = false, explicitCode = "") {
       const accessCode = roomCodeFor(client.url, true);
       client.send("join_room", {
         roomCode: saved.roomCode,
+        partyId: saved.partyId,
         reconnectToken: saved.reconnectToken,
         nickname: el.nicknameInput.value.trim() || saved.nickname,
         avatar: selectedAvatar,
@@ -1752,11 +1842,14 @@ async function handleJoinRoom(useSavedToken = false, explicitCode = "") {
 
 function handleReturnToLobby() {
   if (!client || !client.isOpen() || !room || room.hostId !== myPlayerId) return;
-  try {
-    client.send("return_to_lobby", {});
-  } catch (err) {
-    toast(err.message || "返回大厅失败");
-  }
+  window.CasinoShell.confirmRoomChange(() => {
+    if (!client?.isOpen() || room?.hostId !== myPlayerId) return;
+    try {
+      client.send("return_to_lobby", {});
+    } catch (err) {
+      toast(err.message || "返回大厅失败");
+    }
+  });
 }
 
 function sendConfigUpdate(overrideGameType = null) {
@@ -1771,8 +1864,8 @@ function sendConfigUpdate(overrideGameType = null) {
   const gType = normalizeGameType(room.config && room.config.gameType);
   const isDdz = gType === "doudizhu";
   const isFixedFour = ["tractor","guandan","bridge"].includes(gType);
-  const maxSeats = isDdz ? 3 : isFixedFour ? 4 : Number(el.cfgSeats.value);
-  const fillWithAI = isDdz || isFixedFour ? true : el.cfgAiToggle.checked;
+  const maxSeats = isPointsTable(gType)?pointRules[gType].seats : isDdz ? 3 : isFixedFour ? 4 : Number(el.cfgSeats.value);
+  const fillWithAI = isDdz || isFixedFour || isPointsTable(gType) ? true : el.cfgAiToggle.checked;
   const { sb, bb, chips, turnTimeoutSec } = parseBlindAndChips(
     el.cfgSb,
     el.cfgBb,
@@ -1797,7 +1890,7 @@ function sendConfigUpdate(overrideGameType = null) {
     startingChips: chips,
     turnTimeoutSec,
     fillWithAI,
-    aiCount: isDdz
+    aiCount: isPointsTable(gType) ? Math.max(0,maxSeats-(room.humanCount||1)) : isDdz
       ? Math.max(0, 3 - (room.humanCount || 1))
       : isFixedFour
         ? Math.max(0, 4 - (room.humanCount || 1))
@@ -1823,6 +1916,7 @@ function ensureLanDdzView() {
       if (client && client.isOpen()) client.send("rebuy", {});
     },
     onToggleLobby: () => {
+      if (room?.party) return partyPanel.show();
       if (room && el.lobbyOverlay) el.lobbyOverlay.classList.toggle("hidden");
     },
     onReturnLobby: handleReturnToLobby,
@@ -2097,7 +2191,7 @@ function playLanTractorSfx(payload, prevPhase, prevHandNo, prevMyTurn) {
 }
 
 function renderActiveLanGame() {
-  if (!game) return;
+  if (!active || !game) return;
   const gType = normalizeGameType(
     game.gameType || (room && room.config && room.config.gameType) || "holdem"
   );
@@ -2140,11 +2234,14 @@ function renderActiveLanGame() {
     if (!pairedView) {
       el.lobbyOverlay.classList.add("hidden");
       pairedMode = gType;
-      const table = gType === "bridge" ? bridgeTable : guandanTable;
-      pairedView = table(gType === "bridge" ? el.bridgeStage : el.guandanStage, {
+      const table = isBluff(gType) ? bluffTable : isPointsTable(gType) ? mahjongTable : gType === "bridge" ? bridgeTable : guandanTable;
+      const stage = isBluff(gType) ? el.bluffStage : isPointsTable(gType) ? el.mahjongStage : gType === "bridge" ? el.bridgeStage : el.guandanStage;
+      pairedView = table(stage, {
+        quit: () => el.leaveBtn.click(),
         action: move => client.send("player_action", move),
         next: () => client.send("next_hand", {}),
         lobby: () => el.lobbyOverlay.classList.toggle("hidden"),
+        party: () => partyPanel.show(),
         back: handleReturnToLobby,
         now: () => client.getServerNow(),
       });
@@ -2184,10 +2281,13 @@ function bindClientEvents() {
 
   client.on("connected", (payload) => {
     const phoneHost = String(payload?.serverVersion || "").endsWith("-android");
+    client.phoneHost = phoneHost;
+    if (roomOrigin(client.url) === roomOrigin()) advertiseParty(payload);
     const supported=payload?.teamGames || (phoneHost ? [] : ["guandan"]);
-    for (const btn of document.querySelectorAll('.lan-game-opt[data-game="guandan"],.lan-game-opt[data-game="bridge"]')) {
+    for (const btn of document.querySelectorAll(".lan-game-opt[data-game]")) {
+      if (!teamGame(btn.dataset.game)) continue;
       btn.disabled = !supported.includes(btn.dataset.game);
-      btn.querySelector("small").textContent = btn.disabled ? "请更新房主" : btn.dataset.game==="bridge"?"定约 · 计墩":"对家 · 升级";
+      btn.querySelector("small").textContent = btn.disabled ? "请更新房主" : isPointsTable(btn.dataset.game) ? pointRules[btn.dataset.game].seats+" 人 · 积分" : btn.dataset.game==="bridge"?"定约 · 计墩":"对家 · 升级";
     }
     if (teamGame(selectedCreateGame) && !supported.includes(selectedCreateGame)) {
       syncCreateFormForGame("holdem");
@@ -2243,6 +2343,7 @@ function bindClientEvents() {
       try {
         client.send("join_room", {
           roomCode: saved.roomCode,
+          partyId: saved.partyId,
           reconnectToken: saved.reconnectToken,
           nickname: (el.nicknameInput && el.nicknameInput.value.trim()) || saved.nickname,
           avatar: selectedAvatar,
@@ -2279,6 +2380,7 @@ function bindClientEvents() {
     LanNetUtil.saveSession({
       roomCode: payload.roomCode,
       reconnectToken: payload.reconnectToken,
+      partyId: room.party?.id,
       serverUrl: client.url,
       nickname: el.nicknameInput.value.trim(),
     });
@@ -2292,15 +2394,25 @@ function bindClientEvents() {
   });
 
   client.on("room_state", (payload) => {
+    // Only room_joined establishes membership. Do not reopen a table after a
+    // confirmed exit if peers' earlier broadcasts are still in flight.
+    if (!room || payload.room?.roomCode !== room.roomCode) return;
+    // Phone sockets and turn timers can finish sending snapshots in a different order.
+    if (room.party?.id !== payload.room.party?.id ||
+        (room.party?.revision && payload.room.party.revision <= room.party.revision)) return;
     const wasPlaying = Boolean(room && room.status === "playing");
     const prevGameType = room && room.config ? room.config.gameType : null;
+    const previousHistory = room.party?.history.length;
     room = payload.room;
+    mySeatIndex = room.seats.find(s => s.playerId === myPlayerId)?.seatIndex ?? mySeatIndex;
     if (room && room.status === "lobby") {
+      if (wasPlaying && room.party) destroyAltViews();
       game = null;
       stopTurnTimer();
       syncLanStage("lobby");
       if (wasPlaying) {
-        toast("已返回房间大厅，房主可随时切换玩法！", 2600);
+        const reason = previousHistory < room.party?.history.length && room.party.history.at(-1)?.reason;
+        toast(reason ? reason + "，本局作废。请重新准备。" : "已返回房间大厅，房主可切换玩法", 3200);
       } else if (
         prevGameType &&
         room.config &&
@@ -2314,7 +2426,17 @@ function bindClientEvents() {
     renderLobby();
   });
 
+  client.on("party_ended", (payload) => {
+    if (room?.party?.id !== payload.id) return;
+    partyPanel.finish(payload);
+    clearMembership();
+    if (payload.history.length) partyPanel.show();
+    toast(payload.reason || "聚会已结束");
+  });
+
   client.on("game_state", (payload) => {
+    if (!room || (payload.roomCode && payload.roomCode !== room.roomCode)) return;
+    if (payload.partyId && (room.party?.id !== payload.partyId || room.party.key !== payload.partyKey)) return;
     const prevPhase = game ? game.phase : null;
     const prevHandNo = game ? game.handNo : 0;
     const prevMyTurn = Boolean(game && game.legalActions && game.legalActions.isMyTurn);
@@ -2393,7 +2515,9 @@ function bindClientEvents() {
 
   client.on("error", (payload) => {
     const code = payload && payload.code;
-    if (code === "ROOM_NOT_FOUND" && !room) {
+    if (code === "PARTY_EXPIRED" || (code === "ROOM_NOT_FOUND" && room?.party)) {
+      clearMembership();
+    } else if (code === "ROOM_NOT_FOUND" && !room) {
       // 历史重连凭证对应的房间已解散，清理本地凭证
       const saved = LanNetUtil.loadSession();
       if (saved && saved.roomCode) {
@@ -2412,7 +2536,30 @@ function bindClientEvents() {
 /* =========================================================
    DOM 事件绑定
    ========================================================= */
+function clearMembership() {
+  room = null;
+  game = null;
+  stopTurnTimer();
+  clearAllEmotes();
+  destroyAltViews();
+  el.seatsLayer.innerHTML = "";
+  el.playerSeat.innerHTML = "";
+  el.boardCards.innerHTML = "";
+  el.boardCards.dataset.cardsKey = "";
+  LanNetUtil.saveSession(null);
+  renderLobby();
+  refreshRoomList(true);
+}
+
 function bindDomEvents() {
+  document.getElementById("party-create").onchange = syncPartyChoice;
+  el.giftButton.onclick = openGifts;
+  el.giftDialog.querySelector(".gift-cancel").onclick = () => el.giftDialog.close();
+  el.giftDialog.addEventListener("close", () => {
+    if (el.giftDialog.open) return;
+    el.giftDialog.querySelector(".gift-send").onclick = null;
+    el.giftDialog.querySelector(".gift-list").replaceChildren();
+  });
   if (el.createGamePicker) {
     el.createGamePicker.addEventListener("click", (evt) => {
       const btn = evt.target && evt.target.closest && evt.target.closest(".lan-game-opt[data-game]");
@@ -2429,7 +2576,7 @@ function bindDomEvents() {
       const targetGame = normalizeGameType(btn.dataset.game);
       if (room.config && room.config.gameType === targetGame) return;
       sound() && sound().playClick();
-      sendConfigUpdate(targetGame);
+      window.CasinoShell.confirmRoomChange(() => sendConfigUpdate(targetGame), getGameMeta(targetGame).name);
     });
   }
 
@@ -2471,27 +2618,25 @@ function bindDomEvents() {
     client.send("start_game", {});
   });
 
-  el.leaveBtn.addEventListener("click", () => {
+  el.leaveBtn.addEventListener("click", () => window.CasinoShell.confirmExitRoom(() => {
+    if (room?.party && !client?.isOpen()) {
+      toast("网络中断，尚未退出。可暂离并在 3 分钟内重连。");
+      return;
+    }
     if (client && client.isOpen()) {
       client.send("leave_room", {});
     }
-    room = null;
-    game = null;
-    stopTurnTimer();
-    clearAllEmotes();
-    destroyAltViews();
-    el.seatsLayer.innerHTML = "";
-    el.playerSeat.innerHTML = "";
-    el.boardCards.innerHTML = "";
-    el.boardCards.dataset.cardsKey = "";
-    LanNetUtil.saveSession(null);
-    renderLobby();
-    refreshRoomList(true);
-  });
+    clearMembership();
+  }));
 
   el.copyLinkBtn.addEventListener("click", async () => {
     if (!room) return;
-    const base = roomOrigin(client.url);
+    let base = roomOrigin(client.url);
+    if (room.party && window.AndroidLanBridge?.isEmbeddedHostRunning?.() &&
+        /^http:\/\/127\.0\.0\.1(:\d+)?$/.test(base)) {
+      const ip = window.AndroidLanBridge.getLocalIp();
+      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) base = base.replace("127.0.0.1", ip);
+    }
     const shareUrl = base && !/^https?:\/\/(localhost|127\.0\.0\.1)(:|$)/i.test(base)
       ? `${base}/?mode=lan&room=${room.roomCode}`
       : `房间号: ${room.roomCode}`;
@@ -2577,7 +2722,10 @@ function init() {
   active = true;
   if (!initialized) {
     cacheEls();
+    groupCatalog(el.createGamePicker);
+    groupCatalog(el.cfgGamePicker);
     client = new LanWsClient({ autoReconnect: true, retryInitial: Boolean(window.AndroidLanBridge) });
+    partyPanel = installPartyPanel(client, () => roomOrigin() + "/" + (ProfileClient.getProfile()?.username || ""), toast);
     bindClientEvents();
     bindDomEvents();
     renderAvatars();
@@ -2605,6 +2753,7 @@ function init() {
 
     syncCodeField();
     el.serverUrlInput.addEventListener("input", () => {
+      advertiseParty(null);
       if (window.AndroidLanBridge && !room && client.url !== LanNetUtil.normalizeWsUrl(el.serverUrlInput.value)) {
         client.disconnect();
         updateConnPill("idle", "确认地址后连接");
@@ -2657,7 +2806,10 @@ function init() {
 
 function destroy() {
   active = false;
-  if (teamGame(room?.config?.gameType) && room.config.walletMode !== "real" && game) {
+  el.giftButton.classList.add("hidden");
+  if (el.giftDialog.open) el.giftDialog.close();
+  partyPanel.sync(null);
+  if (room?.party || (teamGame(room?.config?.gameType) && room.config.walletMode !== "real" && game)) {
     // Disconnect without leave_room. The server retains this seat for resuming.
     client?.disconnect();
     room = null;
@@ -2689,5 +2841,9 @@ function syncFromWallet() {
   updateTopBar();
 }
 
-export const LanHoldemGame = { init, destroy, reset, syncFromWallet };
+export const LanHoldemGame = { init, destroy, reset, syncFromWallet,
+  tutorialMode: () => room?.config?.gameType || selectedCreateGame,
+  localPartyCode: port => room?.party && client?.isOpen() &&
+    roomOrigin(client.url) === "http://127.0.0.1:" + port ? room.roomCode : "",
+  party: () => room?.party, inRoom: () => !!room, roomId: () => room?.party?.key || room?.roomCode };
 export default LanHoldemGame;

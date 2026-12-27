@@ -1,0 +1,62 @@
+.gift-dialog{max-width:min(92vw,410px);max-height:90dvh;border:1px solid #c69854;border-radius:15px;background:#101c2b;color:#ffe2a9;padding:17px;margin:auto}
+.gift-dialog::backdrop{background:#020711be;backdrop-filter:blur(4px)}
+.gift-dialog header,.gift-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gift-dialog p,.gift-dialog small{font-size:13px;color:#e2d5bc;margin:9px 0 12px}
+.gift-dialog .gift-info{line-height:1.55;min-height:21px;color:#b4e7ce}
+.gift-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.gift-dialog button{background:#233142;border:1px solid #d2bc813b;border-radius:9px;padding:9px;color:#f6e5c7;font:700 14px/1.5 system-ui;cursor:pointer}
+.gift-list button{display:grid;place-items:center;padding:8px 2px}
+.gift-list button[aria-pressed=true]{background:#5e3617;border-color:#f6c261}
+.gift-list button span{font-size:25px}
+.gift-list button small{font-size:12px;margin:0}
+.gift-send{flex:1}
+.gift-dialog button:disabled{opacity:.62;cursor:default}
+.gift-dialog .gift-send:enabled{background:linear-gradient(#ffde96,#e5a055);color:#342209}
+#lan-gifts-open:not(.hidden){display:flex;color:#ffdf9a}
+@media(max-width:410px){
+ .casino-app .top-bar .top-stats:has(#lan-gifts-open:not(.hidden)) {gap:2px!important}
+ .casino-app .top-bar .top-stats:has(#lan-gifts-open:not(.hidden)) .icon-btn{padding-inline:4px!important;min-width:27px;font-size:11px}
+}
+
+/* Medallions are shared by the shop, the sign in the tavern, and backs
+   on the two different card renderers. */
+html[data-card-back="back_spur"],[data-sample="back_spur"],[data-sample="wall_spur"]{
+  --badge-art:url("art/charm-spur.svg");--badge-ink:#73371d;--badge-rim:#ffc475
+}
+html[data-card-back="back_gram"],[data-sample="back_gram"],[data-sample="wall_gram"]{
+  --badge-art:url("art/charm-gram.svg");--badge-ink:#19375b;--badge-rim:#facd83
+}
+html[data-card-back="back_pot"],[data-sample="back_pot"],[data-sample="wall_pot"]{
+  --badge-art:url("art/charm-pot.svg");--badge-ink:#762527;--badge-rim:#ffc379
+}
+html[data-card-back="back_cane"],[data-sample="back_cane"],[data-sample="wall_cane"]{
+  --badge-art:url("art/charm-cane.svg");--badge-ink:#124e44;--badge-rim:#a7ebbd
+}
+html[data-card-back^="back_"] :is(.card-back,.zh-card-back-inner),
+.pf-item-top .pf-swatch[data-sample^="back_"]{
+  border:2px solid var(--badge-rim);
+  background:var(--badge-art) center/82% auto no-repeat,
+    repeating-linear-gradient(45deg,#ffdf8d22 0 1px,transparent 1px 7px),
+    repeating-linear-gradient(-45deg,#ffdf8d22 0 1px,transparent 1px 7px),
+    radial-gradient(ellipse,var(--badge-ink),color-mix(in srgb,var(--badge-ink) 65%,black))!important;
+  color:transparent!important;box-shadow:inset 0 0 0 2px #110b0966;
+  text-shadow:none!important
+}
+html[data-card-back^="back_"] .card-back .card-back-pattern{visibility:hidden}
+.pf-swatch[data-sample^="back_"]{flex-basis:46px;width:46px;height:66px;border-radius:6px}
+.pf-item-top .pf-swatch[data-sample^="wall_"],.tv-wall-tag[data-sample^="wall_"] b{
+  width:54px;height:54px;flex:0 0 54px;border:0;margin:auto;
+  background:var(--badge-art) center/contain no-repeat!important;color:transparent;
+  filter:drop-shadow(0 3px 4px #190f0a80)
+}
+.tv-scene .tv-wall-tag[data-sample^="wall_"]{
+  background:linear-gradient(#27120c44,#12080499),url("art/walnut.webp") center/180px;
+  border-color:var(--badge-rim);padding:5px 12px
+}
+.tv-scene .tv-wall-tag[data-sample^="wall_"] b{width:75px;height:75px}
+.pf-item-top .pf-tag-new{background:#70451b;color:#ffdc95;padding:2px 5px;white-space:nowrap;border-radius:4px;font-size:11px}
+.pf-item-top .pf-shop-desc{line-height:1.5}
+.pf-grid .pf-item-card:has([data-sample^="wall_"],[data-sample^="back_"]){
+  background:radial-gradient(ellipse at right top,#b57b3119,transparent),#15232f
+}
+.pf-grid .pf-item-card.equipped:has([data-sample^="wall_"],[data-sample^="back_"]){border-color:#72c9ac}

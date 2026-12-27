@@ -3,13 +3,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { GuandanEngine } = require("../web/js/games/guandanCore");
 const { BridgeRoom } = require("./bridgeRoom");
-const paired = type => type === "guandan" || type === "bridge";
+const { ScriptRoom, modes:mahjongModes, configs, isMahjong, isBluff, bluffModes } = require("./mahjongRoom");
+const paired = type => type === "guandan" || type === "bridge" || isMahjong(type) || isBluff(type);
 
 // Live room checkpoints stay in the server's private data directory. Only authenticated
 // casual tables get the longer lifetime. Never hydrate wallet transactions or locks.
 const retentionMs = 4 * 60 * 60 * 1000;
 function casual(room) {
-  return room.status === "playing" && paired(room.config.gameType) &&
+  return !room.party && room.status === "playing" && paired(room.config.gameType) &&
     room.config.walletMode === "casual" && !!room.engine;
 }
 function persistent(room) {
@@ -29,9 +30,17 @@ function checkpoints(manager, profilePath, log) {
       for (const entry of tables) {
         if (Date.now()-entry.lastActivityAt >= retentionMs || manager.rooms.size>=manager.maxRooms) continue;
         const {state,players,...attrs} = entry;
-        if (!paired(state?.gameType) || attrs.config.gameType !== state.gameType || state.players?.length !== 4 ||
-            !(state.gameType==="bridge" ? ["auction","playing","ended"] : ["playing","returning","ended"]).includes(state.phase)) continue;
-        const engine = state.gameType === "bridge" ? new BridgeRoom() : new GuandanEngine({startingChips:attrs.config.startingChips});
+        if (!paired(state?.gameType) || attrs.config.gameType !== state.gameType) continue;
+        const mahjong = isMahjong(state.gameType);
+        const bluff = isBluff(state.gameType);
+        if (bluff && (state.table?.mode!==state.gameType || state.phase!==state.table.phase ||
+            state.table.round!==state.handNo || state.table.actor!==state.turnSeat)) continue;
+        const phases = bluff ? ["playing","ended"] : mahjong ? ["exchange","lack","playing","claim","ended"] :
+          state.gameType==="bridge" ? ["auction","playing","ended"] : ["playing","returning","ended"];
+        if (state.players?.length !== (mahjong ? configs[state.gameType].seats : 4) || !phases.includes(state.phase)) continue;
+        if (mahjong && (state.table?.mode!==state.gameType || state.table.phase!==state.phase || !state.table.online)) continue;
+        const engine = mahjong || bluff ? new ScriptRoom(state.gameType) :
+          state.gameType === "bridge" ? new BridgeRoom() : new GuandanEngine({startingChips:attrs.config.startingChips});
         engine.state = state;
         const room = {...attrs, engine, status:"playing", turnDeadlineTs:null, _deadlinePhaseKey:null,
           players:new Map(players.map(p=>[p.playerId,{...p,connected:false}])),
@@ -65,4 +74,4 @@ function checkpoints(manager, profilePath, log) {
     }
   };
 }
-module.exports = {paired, checkpoints, paused, persistent, retentionMs};
+module.exports = {mahjongModes, bluffModes, paired, checkpoints, paused, persistent, retentionMs};

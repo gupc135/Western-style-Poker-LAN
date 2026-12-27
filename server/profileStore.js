@@ -226,6 +226,8 @@ function migrateAndEnsureAccount(raw, usernameKey) {
     usernameKey,
     username: raw.username || usernameKey,
     passwordHash: raw.passwordHash,
+    // Server-only marker for seeded demo profiles. Never accepted from a client.
+    ...(raw.excludeFromLeaderboard === true ? { excludeFromLeaderboard: true } : {}),
     nickname,
     avatar: sanitizeAvatar(raw.avatar, "🤠"),
     cash,
@@ -1565,7 +1567,7 @@ class ProfileStore {
       ? sort
       : "realProfit";
 
-    const items = Array.from(this.accounts.values()).map((acc) => {
+    const items = Array.from(this.accounts.values()).filter(acc => !acc.excludeFromLeaderboard).map((acc) => {
       const lvSpec = getTavernLevelSpec(acc.tavern.level);
       return {
         username: acc.username,

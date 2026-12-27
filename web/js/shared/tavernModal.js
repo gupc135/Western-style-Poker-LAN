@@ -8,6 +8,8 @@
    ========================================================= */
 
 import { ProfileClient } from "./profileClient.js";
+import { ROOM_MUSIC } from "./bgm.js";
+import { salons } from "./salons.js";
 
 function esc(str) {
   return String(str ?? "")
@@ -19,6 +21,25 @@ function esc(str) {
 
 function money(n) {
   return "$" + Math.max(0, Math.round(Number(n) || 0)).toLocaleString("en-US");
+}
+
+// Keep credits accessible to guests, including offline Android installations.
+function musicCredits() {
+  const lists = salons.map(s => {
+    const tracks = ROOM_MUSIC[s.id].map(t => {
+      const author = t.isrc ? "Kevin MacLeod" : t.file ? "CC0" : "游戏原创";
+      return `<li>${esc(t.title)} <small>· ${author}</small></li>`;
+    });
+    return `<strong>${s.name}</strong><ul>${tracks.join("")}</ul>`;
+  });
+  return `<details class="pf-card music-credits">
+    <summary>唱片架 · 配乐与署名</summary>
+    <p>进入不同牌桌会自动切换曲库。点击牌桌上方的 ⏭ 可以跳到下一首。</p>
+    ${lists.join("")}
+    <p>Kevin MacLeod（incompetech.com）的曲目按 CC BY 4.0 授权。游戏内版本调整了响度，转为单声道并压缩。</p>
+    <p>https://creativecommons.org/licenses/by/4.0/</p>
+    <p>其余三首录音由本地西部曲库提供，采用 CC0 1.0。另有四首由游戏实时合成。</p>
+  </details>`;
 }
 
 class TavernModalImpl {
@@ -100,6 +121,7 @@ class TavernModalImpl {
                 <button class="pf-btn gold" type="button" data-tv="go-login">前往登录 / 注册</button>
               </div>
             </div>
+            ${musicCredits()}
           </div>
         </div>
       `;
@@ -145,7 +167,7 @@ class TavernModalImpl {
             </div>
           </div>
           <div class="tv-wall-shelf">
-            <button type="button" class="tv-wall-tag" data-tv-tab="decor" title="更换墙饰"><b>${wallMark}</b>${esc(eqWall?.name || "素木墙板")}</button>
+            <button type="button" class="tv-wall-tag" data-sample="${esc(eqWall?.id)}" data-tv-tab="decor" title="更换墙饰"><b>${wallMark}</b>${esc(eqWall?.name || "素木墙板")}</button>
             <div class="tv-badge-row">
               ${Array.from({ length: tv.showcaseSlots })
                 .map((_, idx) => {
@@ -195,12 +217,13 @@ class TavernModalImpl {
           </div>
           <p class="pf-hint">朋友进入你的酒馆房间后能看到招牌、墙饰、公共桌布和徽章陈列（不会泄露你的余额和银行存款）。</p>
         </div>
+        ${musicCredits()}
       `;
     } else if (this.activeTab === "decor") {
       const groups = [
+        { key: "wall", label: "🖼️ 墙饰挂件 · 永久拥有，可免费预览" },
         { key: "signboard", label: "🪧 招牌装修" },
         { key: "felt", label: "🟩 公共桌布（进房全桌可见）" },
-        { key: "wall", label: "🖼️ 墙饰挂件" },
       ];
       tabHtml = groups
         .map((g) => {
@@ -223,9 +246,9 @@ class TavernModalImpl {
                     return `
                       <div class="pf-item-card ${isEq ? "equipped" : ""}">
                         <div class="pf-item-top">
-                          <span class="pf-swatch" style="background:${esc(it.swatch)}"></span>
+                          <span class="pf-swatch" data-sample="${esc(it.id)}" style="background:${esc(it.swatch)}"></span>
                           <div>
-                            <div class="pf-shop-name">${esc(it.name)} <span class="pf-rarity ${esc(it.rarity)}">${esc(it.rarity)}</span></div>
+                            <div class="pf-shop-name">${esc(it.name)} ${it.id.startsWith("wall_") ? '<span class="pf-tag-new">上新</span>' : ""} <span class="pf-rarity ${esc(it.rarity)}">${esc(it.rarity)}</span></div>
                             <div class="pf-shop-desc">${esc(it.desc)}</div>
                           </div>
                         </div>

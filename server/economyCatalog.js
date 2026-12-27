@@ -183,6 +183,10 @@ const TAVERN_DECOR = {
   ],
   wall: [
     { id: "empty_plank", name: "素木墙板", desc: "简洁西部原木墙", price: 0, rarity: "common", swatch: "#3d291b" },
+    { id: "wall_spur", name: "黄铜马蹄铁", desc: "星徽嵌进马蹄铁，挂在西部酒馆的木墙上", price: 650, rarity: "common", swatch: "#73371d" },
+    { id: "wall_gram", name: "黄铜留声机", desc: "深蓝木箱配喇叭口，搭配老唱片", price: 1480, rarity: "rare", swatch: "#19375b" },
+    { id: "wall_pot", name: "朱泥小壶", desc: "一把暖红小壶，壶口上方飘着三缕茶香", price: 520, rarity: "common", swatch: "#762527" },
+    { id: "wall_cane", name: "竹影圆窗", desc: "小圆窗里透出竹叶与一轮淡金月亮", price: 960, rarity: "common", swatch: "#124e44" },
     { id: "wanted_poster", name: "旧通缉令墙", desc: "泛黄悬赏海报组（首日推荐）", price: 1200, rarity: "common", swatch: "#a0845c" },
     { id: "crossed_revolvers", name: "双枪挂架", desc: "抛光左轮与黄铜弹带饰墙", price: 5800, rarity: "rare", swatch: "#7c6142" },
     { id: "longhorn_trophy", name: "长角牛头盾", desc: "西部豪客厅堂标志性墙饰", price: 18000, rarity: "epic", swatch: "#6e4b2b" },
@@ -204,6 +208,10 @@ const COSMETICS = {
   ],
   cardBack: [
     { id: "classic_red", name: "经典酒红", desc: "菱格烫金复古牌背", price: 0, rarity: "common", swatch: "#8b1e24" },
+    { id: "back_spur", name: "荒原星徽", desc: "焦糖棕皮革配黄铜星徽", price: 420, rarity: "common", swatch: "#73371d" },
+    { id: "back_gram", name: "午夜金曲", desc: "藏蓝细纹衬出金色小喇叭", price: 780, rarity: "rare", swatch: "#19375b" },
+    { id: "back_pot", name: "春茶初沏", desc: "朱红底色配细金茶纹", price: 360, rarity: "common", swatch: "#762527" },
+    { id: "back_cane", name: "翠竹听雨", desc: "青绿竹节与一轮小月亮", price: 620, rarity: "common", swatch: "#124e44" },
     { id: "sheriff_gold", name: "警长徽章", desc: "鎏金星徽荣耀牌背", price: 1500, rarity: "common", swatch: "#b8861e" },
     { id: "blue_porcelain", name: "青花瓷韵", desc: "海蓝釉纹东方牌背", price: 6000, rarity: "rare", swatch: "#1b4978" },
     { id: "starry_night", name: "荒野星夜", desc: "靛紫星轨史诗牌背", price: 18000, rarity: "epic", swatch: "#2f1e5a" },
@@ -241,6 +249,10 @@ const COSMETICS = {
  * 纯视觉互动道具（不改变任何胜率与发牌，支持静音与关闭）
  */
 const INTERACTIONS = [
+  { id: "clink", icon: "🍻", name: "碰个杯", cost: 15, text: "好牌，干杯！", cooldownMs: 2000 },
+  { id: "play_record", icon: "🎷", name: "奏一曲", cost: 35, text: "这手牌打出了节奏！", cooldownMs: 2000 },
+  { id: "pour_tea", icon: "🍵", name: "添杯茶", cost: 10, text: "慢慢想，先喝口茶。", cooldownMs: 2000 },
+  { id: "chime", icon: "🎐", name: "挂风铃", cost: 20, text: "风铃响，好运来！", cooldownMs: 2000 },
   { id: "buy_drink", icon: "🥃", name: "请喝酒", cost: 30, text: "敬你一杯烈酒！", cooldownMs: 2500 },
   { id: "throw_tomato", icon: "🍅", name: "扔番茄", cost: 20, text: "吃我一记番茄！", cooldownMs: 2000 },
   { id: "throw_boot", icon: "👢", name: "扔靴子", cost: 25, text: "旧皮靴飞来！", cooldownMs: 2000 },

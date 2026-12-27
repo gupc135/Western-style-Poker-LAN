@@ -12,6 +12,8 @@ export const SESSION_TTL_MS = 4 * 60 * 60 * 1000; // 4 小时
 
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000];
 const MAX_AUTO_RETRIES = 12;
+// With immediate failures, 1 + 2 + 4 + 22 × 8 s still covers a three-minute hold.
+const PARTY_AUTO_RETRIES = 25;
 const HEARTBEAT_INTERVAL_MS = 15000;
 const PONG_TIMEOUT_MS = 8000;
 const CONNECT_TIMEOUT_MS = 6000;
@@ -178,7 +180,7 @@ export class LanWsClient {
 
   scheduleReconnect(reason = "closed") {
     if (this.manualClose || !this.autoReconnect) return;
-    if (this.retryAttempt >= MAX_AUTO_RETRIES) {
+    if (this.retryAttempt >= (this.partyKey ? PARTY_AUTO_RETRIES : MAX_AUTO_RETRIES)) {
       this.emit("status", {
         state: "disconnected",
         url: this.url,
@@ -437,6 +439,8 @@ export class LanWsClient {
     if (!this.isOpen()) {
       throw new Error("尚未连接到服务器");
     }
+    if (type === "join_room") payload = { ...payload, partyVersion: 1 };
+    if (this.partyKey && type !== "join_room" && type !== "ping") payload = { ...payload, partyKey: this.partyKey };
     const reqId = `c_${++this.reqSeq}`;
     this.ws.send(JSON.stringify({ type, payload, reqId }));
     return reqId;

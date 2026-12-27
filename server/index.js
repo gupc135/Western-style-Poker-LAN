@@ -199,7 +199,9 @@ function createLanServer(options = {}) {
   });
 
   const resumes = new ResumeStore(profileStore);
+  const party = require("./party");
   const roomManager = new RoomManager({
+    partyEnabled: options.partyEnabled,
     emptyRoomTtlMs: options.emptyRoomTtlMs,
     idleRoomTtlMs: options.idleRoomTtlMs,
     emoteCooldownMs: options.emoteCooldownMs,
@@ -213,6 +215,8 @@ function createLanServer(options = {}) {
   const turnTimers = new Map();
   const runoutTimers = new Map();
   const hostTransferTimers = new Map();
+  const partyTimers = new Map();
+  let stopping = false;
 
   let beaconTimer = null;
   let beaconSocket = null;
@@ -280,14 +284,46 @@ function createLanServer(options = {}) {
     clearTimerFrom(hostTransferTimers, roomCode);
   }
 
+  function endParty(room, reason = "") {
+    if (reason) party.finish(room, reason);
+    clearAllRoomTimers(room.roomCode);
+    roomManager.rooms.delete(room.roomCode);
+    for (const [peer, member] of clientMeta) {
+      if (member.roomCode !== room.roomCode) continue;
+      member.roomCode = member.playerId = null;
+      sendJson(peer, "party_ended", { id: room.party.id, history: room.party.history, reason });
+    }
+  }
+
+  function schedulePartyExpiry(room) {
+    const code = room.roomCode;
+    clearTimerFrom(partyTimers, code);
+    const waiting = party.waiting(room);
+    if (stopping || !waiting.length) return;
+    const deadline = Math.min(...waiting.map(p => p.holdUntil));
+    const timer = setTimeout(() => {
+      partyTimers.delete(code);
+      if (roomManager.getRoom(code) !== room) return;
+      if (roomManager.expirePartySeats(room)) {
+        clearGameplayTimers(code);
+        if (!roomManager.getRoom(code)) return clearAllRoomTimers(code);
+        broadcastRoom(room);
+      }
+      schedulePartyExpiry(room);
+    }, Math.max(1, deadline - Date.now() + 1));
+    timer.unref();
+    partyTimers.set(code, timer);
+  }
+
   function clearAllRoomTimers(roomCode) {
+    clearTimerFrom(partyTimers, roomCode);
     clearGameplayTimers(roomCode);
     clearHostTransferTimer(roomCode);
   }
 
   function broadcastRoom(room) {
     if (!room) return;
-    if (teamRooms.paired(room.config.gameType) || room.checkpointOK != null) room.checkpointOK = saveRooms();
+    if (!room.party && (teamRooms.paired(room.config.gameType) || room.checkpointOK != null)) room.checkpointOK = saveRooms();
     const serialized = roomManager.serializeRoom(room);
     for (const [ws, meta] of clientMeta.entries()) {
       if (meta.roomCode === room.roomCode) {
@@ -298,7 +334,7 @@ function createLanServer(options = {}) {
 
   function broadcastGameState(room) {
     if (!room || !room.engine) return;
-    if (teamRooms.paired(room.config.gameType)) room.checkpointOK = saveRooms();
+    if (!room.party && teamRooms.paired(room.config.gameType)) room.checkpointOK = saveRooms();
     for (const [ws, meta] of clientMeta.entries()) {
       if (meta.roomCode === room.roomCode && meta.playerId) {
         const view = roomManager.getGameView(room.roomCode, meta.playerId);
@@ -354,7 +390,7 @@ function createLanServer(options = {}) {
   }
 
   function scheduleHostTransferIfNeeded(room) {
-    if (!room) return;
+    if (!room || room.party) return;
     const host = room.players.get(room.hostId);
     const canTransferNow =
       room.status === "lobby" || (room.engine && room.engine.state.phase === "ended");
@@ -407,8 +443,12 @@ function createLanServer(options = {}) {
 
   function settleHandIfNeeded(room) {
     if (!room || !room.engine) return;
+    if (room.party) {
+      if (party.finish(room)) broadcastRoom(room);
+      return;
+    }
     const state = room.engine.state;
-    if (state.phase !== "ended") return;
+    if (state.phase !== "ended" || teamRooms.mahjongModes.includes(state.gameType) || teamRooms.bluffModes.includes(state.gameType)) return;
     const settlementId = room.currentHandUid || `${room.roomCode}:${room.config.gameType}:${state.handNo}`;
     if (!room.settledHandUids) room.settledHandUids = new Set();
     if (room.settledHandUids.has(settlementId)) return;
@@ -538,6 +578,12 @@ function createLanServer(options = {}) {
     clearGameplayTimers(roomCode);
 
     const state = room.engine.state;
+    if (state.phase !== "ended" && party.waiting(room).length) {
+      room.turnDeadlineTs = null;
+      room._deadlinePhaseKey = null;
+      broadcastGameState(room);
+      return;
+    }
     if (teamRooms.paused(room)) {
       room.turnDeadlineTs = null;
       room.checkpointOK = saveRooms();
@@ -733,9 +779,13 @@ function createLanServer(options = {}) {
 
     const oldRoom = roomManager.leaveRoom(oldCode, oldPlayerId);
     if (!oldRoom) {
-      if (teamRooms.paired(existingRoom?.config.gameType)) saveRooms();
+      if (!existingRoom?.party && teamRooms.paired(existingRoom?.config.gameType)) saveRooms();
       clearAllRoomTimers(oldCode);
       return;
+    }
+    if (oldRoom.party) {
+      clearGameplayTimers(oldCode);
+      schedulePartyExpiry(oldRoom);
     }
     broadcastRoom(oldRoom);
     if (oldRoom.status === "playing" && oldRoom.engine) {
@@ -813,7 +863,8 @@ function createLanServer(options = {}) {
       const token = extractBearerToken(req);
       const viewer = token && profileStore.getAccountSummaryByToken(token);
       res.setHeader("Cache-Control", "private, no-store");
-      sendHttpJson(res, 200, { ok: true, rooms: roomManager.listRooms(viewer?.usernameKey) });
+      sendHttpJson(res, 200, { ok: true, rooms: roomManager.listRooms(viewer?.usernameKey),
+        ...(roomManager.partyEnabled ? { partyVersion: 1, partyModes: party.modes } : {}) });
       return;
     }
 
@@ -1096,8 +1147,9 @@ function createLanServer(options = {}) {
     });
 
     sendJson(ws, "connected", {
+      ...(roomManager.partyEnabled ? { partyVersion: 1, partyModes: party.modes } : {}),
       serverVersion: config.SERVER_VERSION,
-      teamGames: ["guandan", "bridge"],
+      teamGames: ["guandan", "bridge", ...teamRooms.mahjongModes, ...teamRooms.bluffModes],
       requiresAccessCode: Boolean(accessCode),
       maxRooms,
       limits: { minSeats: MIN_SEATS, maxSeats: MAX_SEATS },
@@ -1158,6 +1210,30 @@ function createLanServer(options = {}) {
           }
         }
 
+        const current = roomManager.getRoom(meta.roomCode);
+        if (current?.party) {
+          if (["create_room", "join_room"].includes(type))
+            throw new RoomError("PARTY_SEATED", "请先退出当前聚会");
+          if (["send_interaction", "rebuy"].includes(type))
+            throw new RoomError("PARTY_CASUAL", "聚会不使用金币，可发送免费表情");
+          if (["toggle_ready", "update_room_config", "switch_game", "start_game", "next_hand",
+               "return_to_lobby", "player_action", "end_party"].includes(type)) {
+            if (payload.partyKey !== current.party.key)
+              throw new RoomError("PARTY_STALE", "牌桌已更新，请重新确认");
+            if (party.waiting(current).length)
+              throw new RoomError("PARTY_PAUSED", "有玩家断线，请等待重连或保座结束");
+          }
+        }
+        if (type === "end_party") {
+          if (!current?.party || current.hostId !== meta.playerId)
+            throw new RoomError("NOT_HOST", "只有聚会房主可以散场");
+          if (current.engine && current.engine.state.phase !== "ended")
+            throw new RoomError("GAME_IN_PROGRESS", "请先完成本局");
+          settleHandIfNeeded(current);
+          endParty(current);
+          return;
+        }
+
         if (type === "auth_profile") {
           const token = String(payload.authToken || "").trim();
           const summary = token ? profileStore.getAccountSummaryByToken(token) : null;
@@ -1177,7 +1253,7 @@ function createLanServer(options = {}) {
                 [...room.players.values()].some(p => p !== player && p.accountUsername === summary.usernameKey))) {
               throw new RoomError("ACCOUNT_CHANGED", "请先离开原座位再切换账号");
             }
-            if (player) {
+            if (player && !room.party) {
               player.accountUsername = summary.usernameKey;
               player.cosmetics = summary.cosmetics;
               broadcastRoom(room);
@@ -1207,7 +1283,7 @@ function createLanServer(options = {}) {
             : accSummary
               ? accSummary.usernameKey
               : null;
-          const tavernSnapshot = rawOwner ? profileStore.getPublicTavern(rawOwner) : null;
+          const tavernSnapshot = !payload.party && rawOwner ? profileStore.getPublicTavern(rawOwner) : null;
           const createPayload = {
             ...payload,
             accountUsername: accSummary ? accSummary.usernameKey : null,
@@ -1267,6 +1343,7 @@ function createLanServer(options = {}) {
           meta.roomCode = room.roomCode;
           meta.playerId = player.playerId;
 
+          if (room.party) schedulePartyExpiry(room);
           if (reconnected) {
             kickDuplicateSocket(room.roomCode, player.playerId, ws);
             if (player.playerId === room.hostId) {
@@ -1296,7 +1373,7 @@ function createLanServer(options = {}) {
               .some((p) => p.playerId === player.playerId);
             if (
               reconnected &&
-              ((turnPlayer && turnPlayer.playerId === player.playerId) || isPendingSimultaneous ||
+              (room.party || (turnPlayer && turnPlayer.playerId === player.playerId) || isPendingSimultaneous ||
                 (teamRooms.paired(room.config.gameType) && room.config.walletMode === "casual" && [...room.players.values()].filter(p => p.connected).length === 1))
             ) {
               // 重连正好轮到该玩家行动或待同步决策：取消断线托管倒计时，恢复常规倒计时
@@ -1498,6 +1575,7 @@ function createLanServer(options = {}) {
             throw new RoomError("NOT_IN_ROOM", "请先创建或加入房间");
           }
           const room = roomManager.startNextHand(meta.roomCode, meta.playerId);
+          if (room.party) broadcastRoom(room);
           clearHostTransferTimer(room.roomCode);
           sendJson(ws, "action_ack", { ok: true }, reqId);
           syncAndBroadcastTable(room);
@@ -1555,10 +1633,15 @@ function createLanServer(options = {}) {
     ws.on("close", () => {
       const meta = clientMeta.get(ws);
       clientMeta.delete(ws);
-      if (meta && meta.roomCode && meta.playerId) {
+      if (!stopping && meta && meta.roomCode && meta.playerId) {
         const room = roomManager.markDisconnected(meta.roomCode, meta.playerId);
         if (!room) return;
         broadcastRoom(room);
+        if (room.party) {
+          syncAndBroadcastTable(room);
+          schedulePartyExpiry(room);
+          return;
+        }
         if (teamRooms.paused(room)) {
           clearAllRoomTimers(room.roomCode);
           return;
@@ -1608,7 +1691,8 @@ function createLanServer(options = {}) {
         const now = Date.now();
         for (const [code, room] of roomManager.rooms.entries()) {
           if (roomManager.expired(room, now)) {
-            releaseRoomLocks(room);
+            if (room.party) endParty(room, "房间长时间无操作");
+            else releaseRoomLocks(room);
           }
         }
         const pruned = roomManager.pruneIdleRooms(now);
@@ -1666,12 +1750,13 @@ function createLanServer(options = {}) {
   }
 
   function stop() {
+    stopping = true;
     stopUdpBeacon();
     stopMaintenanceIntervals();
     for (const room of roomManager.rooms.values()) {
       releaseRoomLocks(room);
     }
-    for (const map of [aiTimers, turnTimers, runoutTimers, hostTransferTimers]) {
+    for (const map of [aiTimers, turnTimers, runoutTimers, hostTransferTimers, partyTimers]) {
       for (const timer of map.values()) {
         clearTimeout(timer);
       }

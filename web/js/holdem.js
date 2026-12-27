@@ -2295,6 +2295,7 @@ export const HoldemGame = (function () {
     winner.winner = true;
     winner.actionText = `赢得 ${formatMoney(won)}`;
     state.pot = 0;
+    reportHand(winner.isHuman, winner.isHuman ? won : 0);
 
     if (winner.isHuman) {
       sound() && sound().playWin();
@@ -2402,17 +2403,7 @@ export const HoldemGame = (function () {
     state.phase = "ended";
 
     const humanWon = payouts.has(0);
-    const humanPlayer = state.players.find((pl) => pl.id === 0);
-    if (humanPlayer && window.ProfileClient && typeof window.ProfileClient.reportOfflineHandResult === "function") {
-      const gained = payouts.get(0) || 0;
-      const net = Math.round(gained - (humanPlayer.totalBet || 0));
-      window.ProfileClient.reportOfflineHandResult({
-        gameType: "holdem",
-        delta: net,
-        won: humanWon,
-        tags: net >= 500 ? ["holdem_big_pot"] : [],
-      });
-    }
+    reportHand(humanWon, payouts.get(0) || 0);
     if (humanWon) {
       sound() && sound().playWin();
     } else {
@@ -2423,6 +2414,13 @@ export const HoldemGame = (function () {
 
     state.message = `摊牌结算：${summary.join(" · ")}`;
     render();
+  }
+
+  function reportHand(won, gained) {
+    const net = Math.round(gained - state.players[0].totalBet);
+    window.ProfileClient?.reportOfflineHandResult?.({
+      gameType: "holdem", delta: net, won, tags: net >= 500 ? ["holdem_big_pot"] : [],
+    });
   }
 
   /* 动作入口包装：先同步本街计数，再执行原动作，最后记录对手画像（不改动任何 UI / 音效 / 动画） */
@@ -2853,11 +2851,11 @@ export const HoldemGame = (function () {
     render();
   }
 
-  function syncFromWallet(coins) {
+  function creditReward(coins) {
     if (!state || !state.players) return;
     const human = state.players.find((p) => p.id === 0);
     if (human) {
-      human.chips = Math.max(0, Math.round(Number(coins) || 0));
+      human.chips += Math.max(0, Math.round(Number(coins) || 0));
       render();
     }
   }
@@ -2880,7 +2878,9 @@ export const HoldemGame = (function () {
     sound() && sound().playShuffle();
   }
 
-  return { init, destroy, reset, syncFromWallet };
+  // Waiting for an AI with an assigned seat is resumable. Half-dealt streets aren't.
+  return { init, destroy, reset, creditReward,
+    canSave: () => !state.busy || (state.phase !== "dealing" && state.turnIndex >= 0) };
 })();
 
 export default HoldemGame;

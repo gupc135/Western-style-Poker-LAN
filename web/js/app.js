@@ -1,14 +1,21 @@
 /**
  * 应用外壳入口（原生 ES Modules，零构建依赖 · v2.2）
- * 统一管理双主题音效实例、西部启动页、开始菜单（西部玩法 + 中式玩法 + 多玩法局域网大厅）、
+ * 统一管理分区音效实例、西部启动页、开始菜单（西部玩法 + 中式玩法 + 多玩法局域网大厅）、
  * Android 原生壳衔接（shell=android）与 联机大厅 / 德州 / 斗地主 / 斗牛 / 21点 模式切换
  */
+import { showTutorial, backFromTutorial } from "./shared/tutorial.js";
+import { applySalon,groupCatalog,groupSwitcher } from "./shared/salons.js";
 import { SoundEngine } from "./shared/audio.js";
 import { ProfileClient } from "./shared/profileClient.js";
 import { ProfileModal } from "./shared/profileModal.js";
 import { TavernModal } from "./shared/tavernModal.js";
-import { enterTable, leaveTable, saveTable, flush } from "./shared/resume.js";
+import { installLibrary } from "./shared/library.js";
+import { modes as practiceModes } from "./shared/saveSlots.js";
+import { slots, enterTable, leaveTable, saveTable, flush, playing, confirmCheckpoint } from "./shared/resume.js";
 import { GuandanGame, BridgeGame } from "./games/partnershipView.js";
+import { MahjongGame, MahjongModes } from "./games/mahjongView.js";
+import { BluffGame, BluffModes } from "./games/bluffView.js";
+import { GamblerGame } from "./games/gamblerView.js";
 import { DominoGame, KnifeGame } from "./games/saloonView.js";
 import { BlackjackGame } from "./blackjack.js";
 import { HoldemGame } from "./holdem.js";
@@ -31,7 +38,13 @@ window.OfflineTuolajiGame = OfflineTuolajiGame;
 window.OfflineTractorGame = OfflineTractorGame;
 window.LanHoldemGame = LanHoldemGame;
 
+const SIDE_TABLES = ["bluff","mahjong","gambler","knife","domino","guandan","bridge"];
 const GAMES = {
+  mahjong: MahjongGame,
+  ...Object.fromEntries(MahjongModes.map(mode=>[mode,MahjongGame])),
+  bluff: BluffGame,
+  ...Object.fromEntries(BluffModes.map(mode=>[mode,BluffGame])),
+  gambler: GamblerGame,
   knife: KnifeGame,
   domino: DominoGame,
   guandan: GuandanGame,
@@ -47,6 +60,11 @@ const GAMES = {
 };
 
 const BRAND = {
+  mahjong: { suit:"中", title:"麻将馆", sub:"JADE PARLOR" },
+  ...Object.fromEntries(MahjongModes.map(mode=>[mode,{suit:"中",title:window.MahjongCore.configs[mode].name,sub:"JADE PARLOR"}])),
+  bluff: {suit:"⚄",title:"吹牛B",sub:"HIGH BLUFF"},
+  ...Object.fromEntries(BluffModes.map(mode=>[mode,{suit:"⚄",title:globalThis.BluffCore.configs[mode].name,sub:"HIGH BLUFF"}])),
+  gambler: { suit:"✪", title:"荒野赌徒", sub:"THE LAST SALOON" },
   knife: { suit: "✦", title: "快刀戳指缝", sub: "FIVE MARKS" },
   domino: { suit: "⠿", title: "多米诺骨牌", sub: "DOUBLE SIX" },
   guandan: { suit: "♥", title: "掼蛋", sub: "GUANDAN · 2 ON 2" },
@@ -138,30 +156,120 @@ function setLandscapeTopbarOpen(open) {
   el.landscapeTopbarFab.textContent = open ? "✕ 收起" : "☰ 菜单";
 }
 
+const leaveDialog = document.getElementById("leave-dialog");
+const leaveCancel = document.getElementById("leave-cancel");
+const leaveConfirm = document.getElementById("leave-confirm");
+const leaveDetail = document.getElementById("leave-detail");
+let leaving = false;
+
+function inRoom() {
+  return current === "lan-holdem" && LanHoldemGame.inRoom();
+}
+
+function cancelLeave() {
+  if (leaving) return;
+  leaveDialog.close();
+  leaveConfirm.onclick = null;
+}
+leaveCancel.onclick = cancelLeave;
+leaveDialog.oncancel = e => { e.preventDefault(); cancelLeave(); };
+
+function closeTable() {
+  const pending = leaveTable();
+  if (current) GAMES[current].destroy();
+  current = null;
+  return pending;
+}
+
+function requestLeave(next, target = "", roomAction = "") {
+  if (leaving || leaveDialog.open) return;
+  const local = playing();
+  if (!local && !inRoom()) return next();
+  const giveUpSeat = roomAction === "quit";
+  if (current === "knife") KnifeGame.pause();
+  const source = current;
+  const seat = inRoom() && LanHoldemGame.roomId();
+  document.getElementById("leave-game").textContent = BRAND[current].title.replace("荒野小镖客 · ", "");
+  document.getElementById("leave-title").textContent = giveUpSeat ? "确定退出房间？"
+    : roomAction === "lobby" ? "全桌返回大厅？"
+    : target ? "切换到" + target + "？" : "返回主菜单？";
+  leaveDetail.textContent = local
+    ? "将保存当前进度" + (ProfileClient.isLoggedIn() ? "并尝试同步到云端。离线时先保存在本机。" : "到本机。") + "回来时选「继续上局」。"
+    : giveUpSeat ? "退出会放弃当前座位，不能通过本地存档恢复。"
+    : roomAction === "lobby" ? "这会结束全桌当前对局。金币按服务器已结算的结果处理，无法在本机续局。"
+    : roomAction === "switch" ? "房间里的所有玩家都会换玩法，练习筹码将按新桌设置重置。酒馆金币按服务器结算。"
+    : "联机牌局由房间管理。离开后对局可能继续，座位和金币按房间规则处理。";
+  if (!local && LanHoldemGame.party()) {
+    leaveDetail.textContent = giveUpSeat
+      ? "将放弃聚会座位。未完成的一局立即作废，已完成的战报保留。"
+      : roomAction === "switch" || roomAction === "lobby"
+      ? "全桌将回到大厅，其他玩家需要重新准备。战报保留，只计桌分。"
+      : "暂离后保座 3 分钟，超时会作废未完成的这一局。房主权限自动转让给在线玩家。";
+  }
+  const label = giveUpSeat ? "确认退出" : roomAction === "lobby" ? "确认返回" : (local ? "保存并" : "确认") + (target ? "切换" : "离开");
+  leaveCancel.disabled = leaveConfirm.disabled = false;
+  leaveConfirm.textContent = label;
+  leaveConfirm.onclick = async () => {
+    if (leaving || source !== current) return;
+    if (!local && seat !== LanHoldemGame.roomId()) return cancelLeave();
+    if (local) {
+      leaveConfirm.disabled = true;
+      leaveDetail.textContent = "正在等发牌或结算完成，再保存本局…";
+      const until = Date.now() + 20000;
+      while (GAMES[source].canSave?.() === false && Date.now() < until) {
+        await new Promise(resolve => setTimeout(resolve, 60));
+        if (!leaveDialog.open || leaveConfirm.onclick !== confirmAction || current !== source) return;
+      }
+      if (GAMES[source].canSave?.() === false || !confirmCheckpoint()) {
+        leaveDetail.textContent = "尚未离桌。请等本局完成发牌或结算，检查存储空间和其他窗口后再试。";
+        leaveConfirm.disabled = false;
+        leaveConfirm.textContent = "重试保存";
+        return;
+      }
+    }
+    leaveConfirm.onclick = null;
+    leaveDialog.close();
+    next();
+  };
+  const confirmAction = leaveConfirm.onclick;
+  leaveDialog.showModal();
+  leaveCancel.focus({preventScroll:true});
+}
+
+function leaveForAndroid(callback) {
+  leaving = true;
+  const pending = closeTable();
+  Promise.race([pending, new Promise(resolve => setTimeout(resolve, 2000))])
+    .finally(() => { leaving = false; callback(); });
+}
+
 function showStartMenu(open) {
   if (!el.startMenu) return;
-  let pending;
-  if (open && current && current !== "lan-holdem") {
-    GAMES[current].destroy();
-    pending = flush();
-    leaveTable();
-    current = null;
-  }
-  if (open && isAndroidShell && window.AndroidLanBridge && typeof window.AndroidLanBridge.openStartMenu === "function") {
-    try {
-      Promise.race([pending, new Promise(resolve => setTimeout(resolve, 1000))])
-        .finally(() => window.AndroidLanBridge.openStartMenu());
-      return;
-    } catch {}
-  }
-  if (open) setSoloMenu(false);
-  el.startMenu.classList.toggle("hidden", !open);
+  if (!open) return el.startMenu.classList.add("hidden");
+  requestLeave(() => {
+    if (isAndroidShell && window.AndroidLanBridge?.openStartMenu) {
+      return leaveForAndroid(() => window.AndroidLanBridge.openStartMenu());
+    }
+    closeTable();
+    applySalon("home",sound);
+    setSoloMenu(false);
+    el.startMenu.classList.remove("hidden");
+    refreshLibrary();
+  });
 }
+
+if (!isAndroidShell) window.addEventListener("beforeunload", e => {
+  if (!playing() && !inRoom()) return;
+  if (current === "knife") KnifeGame.pause();
+  flush();
+  e.preventDefault();
+  e.returnValue = true;
+});
 
 function resolveModeParam(raw) {
   if (!raw) return null;
   const v = String(raw).toLowerCase();
-  if (["knife","domino","guandan","bridge"].includes(v)) return v;
+  if (SIDE_TABLES.includes(v) || BluffModes.includes(v) || MahjongModes.includes(v)) return v;
   if (v === "lan" || v === "lan-holdem") return "lan-holdem";
   if (v === "holdem" || v === "single") return "holdem";
   if (v === "blackjack" || v === "bj" || v === "21") return "blackjack";
@@ -174,19 +282,22 @@ function resolveModeParam(raw) {
 }
 
 function switchMode(mode, playSound = true) {
-  if (!GAMES[mode]) return;
+  if (!Object.hasOwn(GAMES, mode) || current === mode) return;
+  requestLeave(() => startMode(mode, playSound), BRAND[mode].title.replace("荒野小镖客 · ", ""));
+}
 
-  if (current && GAMES[current]) GAMES[current].destroy();
-  leaveTable();
+function startMode(mode, playSound) {
+  closeTable();
   current = mode;
   el.appRoot.classList.remove("is-lan-guandan");
-  el.appRoot.classList.toggle("saloon-mini", ["knife","domino","guandan","bridge"].includes(mode));
-  for (const id of ["knife", "domino", "guandan", "bridge"]) document.getElementById(id + "-view").classList.toggle("active", id === mode);
+  const table = BluffModes.includes(mode) ? "bluff" : MahjongModes.includes(mode) ? "mahjong" : mode;
+  el.appRoot.classList.toggle("saloon-mini", SIDE_TABLES.includes(table));
+  for (const id of SIDE_TABLES) document.getElementById(id + "-view").classList.toggle("active", id === table);
 
   document.querySelectorAll(".mode-btn").forEach((btn) => {
-    const on = btn.dataset.mode === mode;
+    const on = btn.dataset.mode === table;
     btn.classList.toggle("active", on);
-    btn.setAttribute("aria-selected", on ? "true" : "false");
+    btn.setAttribute(isAndroidShell ? "aria-selected" : "aria-pressed", String(on));
   });
 
   el.bjView.classList.toggle("active", mode === "blackjack");
@@ -222,27 +333,23 @@ function switchMode(mode, playSound = true) {
   }
 
   el.suit.textContent = BRAND[mode].suit;
-  el.title.textContent = BRAND[mode].title;
+  const title = BRAND[mode].title;
+  const prefix = "荒野小镖客 · ";
+  if (title.startsWith(prefix)) {
+    const name = document.createElement("span");
+    name.className = "game-prefix";
+    name.textContent = prefix;
+    el.title.replaceChildren(name, title.slice(prefix.length));
+  } else el.title.textContent = title;
   el.sub.textContent = BRAND[mode].sub;
   el.sub.style.display = BRAND[mode].sub ? "" : "none";
 
-  // 按西部 / 中式玩法自动切换 BGM 主题
-  if (
-    mode === "guandan" ||
-    mode === "doudizhu" ||
-    mode === "niuniu" ||
-    mode === "zhajinhua" ||
-    mode === "tuolaji" ||
-    mode === "tractor"
-  ) {
-    sound.setBgmTheme("chinese");
-  } else if (mode !== "lan-holdem") {
-    sound.setBgmTheme("western");
-  }
+  if(mode!=="lan-holdem")applySalon(mode,sound);
 
-  if (mode === "lan-holdem") GAMES[mode].init();
+  if (mode === "lan-holdem" || mode === "mahjong" || mode === "bluff") GAMES[mode].init();
   else enterTable(mode, BRAND[mode].title.replace("荒野小镖客 · ", ""),
-    saved => GAMES[mode].init(saved), () => showStartMenu(true));
+    saved => table === "mahjong" || table === "bluff" ? GAMES[mode].init(saved,mode) : GAMES[mode].init(saved),
+    () => table === "mahjong" || table === "bluff" ? switchMode(table) : showStartMenu(true));
   syncAudioUi();
   if (playSound) {
     sound.playChip(mode === "holdem" ? 170 : mode === "doudizhu" || mode === "tractor" ? 220 : 120);
@@ -251,14 +358,29 @@ function switchMode(mode, playSound = true) {
 
 window.CasinoShell = {
   saveTable,
-  prepareToLeave() {
-    if (current === "knife") KnifeGame.pause();
-    return flush();
+  confirmExitRoom(leave) {
+    requestLeave(leave, "", "quit");
+  },
+  confirmRoomChange(change, target) {
+    requestLeave(change, target, target ? "switch" : "lobby");
+  },
+  requestAndroidSwitch() {
+    if (isAndroidShell) requestLeave(() => leaveForAndroid(() => window.AndroidLanBridge.finishSwitch()), "联机大厅");
+  },
+  back() {
+    if (backFromTutorial()) return;
+    const partyDialog = document.getElementById("party-dialog");
+    if (partyDialog.open) return partyDialog.close();
+    const gift = document.getElementById("lan-gifts");
+    if (gift.open) return gift.close();
+    if (leaveDialog.open) return cancelLeave();
+    showStartMenu(true);
   },
   setStats(label1, value1, label2, value2) {
-    el.label1.textContent = label1;
+    const label = text => String(text).replace(/([\u4e00-\u9fff])\s+[A-Z]+$/, "$1");
+    el.label1.textContent = label(label1);
     el.value1.textContent = value1;
-    el.label2.textContent = label2;
+    el.label2.textContent = label(label2);
     el.value2.textContent = value2;
   },
   toast(msg, duration = 3000) {
@@ -272,6 +394,7 @@ window.CasinoShell = {
     switchMode(resolveModeParam(mode) || mode, true);
   },
   openStartMenu() {
+    if (!playing() && leaveDialog.open) cancelLeave();
     showStartMenu(true);
   },
   get sound() {
@@ -344,8 +467,21 @@ el.soundBtn.addEventListener("click", handleToggleMute);
 if (el.bgmBtn) el.bgmBtn.addEventListener("click", handleToggleBgm);
 if (el.bgmNextBtn) el.bgmNextBtn.addEventListener("click", handleNextBgm);
 
+// Tutorial hands never enter the game engine or allocate a save slot.
+function openSchool(onClose) {
+  showTutorial({ onClose, onStart: mode => window.CasinoShell.switchMode(mode) });
+}
+document.getElementById("learn-open").onclick = () => openSchool();
+document.getElementById("learn-table").onclick = () => {
+  if (current === "knife") KnifeGame.pause();
+  showTutorial({
+    mode: current === "lan-holdem" ? LanHoldemGame.tutorialMode() : current,
+    online: inRoom()
+  });
+};
+
 // 开始菜单交互
-for (const mode of ["knife", "domino", "guandan", "bridge"]) {
+for (const mode of SIDE_TABLES) {
   document.getElementById("start-" + mode + "-btn").addEventListener("click", () => window.CasinoShell.switchMode(mode));
 }
 if (el.startLanBtn) {
@@ -421,7 +557,7 @@ el.soloBack.addEventListener("click", () => {
   el.startMoreToggle.focus({ preventScroll: true });
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
+  if (e.key !== "Escape" || document.getElementById("party-dialog").open || leaveDialog.open || document.getElementById("tutorial")?.open || document.getElementById("lan-gifts").open) return;
   if (!document.getElementById("resume-dialog").hidden) return showStartMenu(true);
   if (TavernModal.isOpen) TavernModal.close();
   else if (ProfileModal.isOpen) ProfileModal.close();
@@ -430,6 +566,14 @@ document.addEventListener("keydown", (e) => {
 
 syncAudioUi();
 
+function setActionLabel(button, icon, text) {
+  const mark = document.createElement("span");
+  mark.className = "action-mark";
+  mark.setAttribute("aria-hidden","true");
+  mark.textContent = icon;
+  button.replaceChildren(mark, text);
+}
+
 function syncProfileButtons() {
   const logged = ProfileClient.isLoggedIn();
   const cash = ProfileClient.getCash();
@@ -437,17 +581,15 @@ function syncProfileButtons() {
   const pending = ProfileClient.getPendingQueue().length;
   const syncDot = pending > 0 ? (ProfileClient.syncStatus === "failed" ? "⚠" : "↻") : "";
   if (el.profileOpenBtn) {
-    el.profileOpenBtn.textContent = logged ? `🏦 ${shortCoins}${syncDot}` : "🏦 登录/商店";
+    setActionLabel(el.profileOpenBtn, "🏦", logged ? shortCoins + syncDot : "登录/商店");
   }
   if (el.tavernOpenBtn) {
-    el.tavernOpenBtn.textContent = logged
-      ? `🏚️ ${ProfileClient.getProfile().tavern?.name || "酒馆"}`
-      : "🏚️ 酒馆";
+    setActionLabel(el.tavernOpenBtn, "🏚️", (logged && ProfileClient.getProfile().tavern?.name) || "酒馆");
   }
   if (el.resetBtn) {
     const ds = logged && ProfileClient.getProfile()?.dailyStatus;
     const canRob = logged ? Boolean(ds && ds.canRob) : ProfileClient.canGuestRobToday();
-    el.resetBtn.textContent = canRob ? "🔫 抢劫" : "🔫 今日已抢";
+    setActionLabel(el.resetBtn, "🔫", canRob ? "抢劫" : "今日已抢");
     el.resetBtn.classList.toggle("muted", !canRob);
   }
 }
@@ -494,9 +636,7 @@ el.resetBtn.addEventListener("click", async () => {
     const crit = res.isCrit ? "（暴击 ×1.5！）" : "";
     const tip = res.isGuest ? " · 登录云账号解锁3选1与酒馆" : "";
     window.CasinoShell.toast(`🔫 抢劫「${res.targetName || "杂货铺"}」+${res.amount.toLocaleString("en-US")}${crit}${tip}`, 3800);
-    if (current && current !== "lan-holdem" && GAMES[current] && typeof GAMES[current].syncFromWallet === "function") {
-      GAMES[current].syncFromWallet(ProfileClient.getCash());
-    }
+    if (playing() && res.isGuest) GAMES[current]?.creditReward?.(res.amount);
   } catch (err) {
     window.CasinoShell.toast(err.message || "今日已抢劫，可打开「档案/商店」查看分红或升级", 3600);
     if (err.code === "ROB_ALREADY_CLAIMED") {
@@ -508,19 +648,40 @@ el.resetBtn.addEventListener("click", async () => {
 window.__WSP_APP_BOOTED__ = true;
 
 // 默认以局域网德州为主模式，支持 ?mode=holdem / ?mode=blackjack / ?mode=lan / ?room=XXXX
+groupCatalog(el.startMoreList,true);
+const refreshLibrary = isAndroidShell ? () => {} : installLibrary(slots, practiceModes, BRAND);
+if (!isAndroidShell) {
+  ProfileClient.onChange(refreshLibrary);
+  window.addEventListener("wsp-slot-change",refreshLibrary);
+}
+if(!isAndroidShell)groupSwitcher();
 const explicitMode = resolveModeParam(urlParams.get("mode"));
 const hasRoomInvite = Boolean(urlParams.get("room"));
 const initialMode = hasRoomInvite ? "lan-holdem" : explicitMode || "lan-holdem";
 const skipWebSplash =
   isAndroidShell || urlParams.get("nosplash") === "1" || hasRoomInvite || Boolean(explicitMode);
 
-switchMode(initialMode, false);
+const learning = !hasRoomInvite && urlParams.get("mode") === "learn";
+if (!learning) switchMode(initialMode, false);
 if (openTavernOnStart) TavernModal.open("hall");
 
-if (skipWebSplash) {
+if (learning) {
+  el.splash?.classList.add("hidden");
+  applySalon("home", sound);
+  if (isAndroidShell && window.AndroidLanBridge?.openStartMenu) {
+    showStartMenu(false);
+    openSchool(() => window.AndroidLanBridge.openStartMenu());
+  } else {
+    el.startMenu.classList.remove("hidden");
+    refreshLibrary();
+    setSoloMenu(true);
+    openSchool();
+  }
+} else if (skipWebSplash) {
   if (el.splash) el.splash.classList.add("hidden");
   showStartMenu(false);
 } else {
+  applySalon("home", sound);
   // 网页浏览器首次打开：播放 ~900ms 荒野启动画面后进入开始菜单（轻触可立即跳过）
   let splashClosed = false;
   const finishSplash = () => {
@@ -540,7 +701,7 @@ if (skipWebSplash) {
   }
 }
 
-// 首帧渲染完成后温和尝试启动一次西部 BGM（WebView 自动播放直接生效，浏览器等待首次手势）
+// 首帧渲染完成后温和尝试启动当前分区的 BGM（WebView 自动播放直接生效，浏览器等待首次手势）
 setTimeout(() => {
   sound.tryStartBgm();
 }, 420);

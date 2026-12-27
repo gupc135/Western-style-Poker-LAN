@@ -218,6 +218,38 @@ function run() {
     assert.strictEqual(afterReboot.lockedChips, 0);
     assert.strictEqual(afterReboot.cash, cashBeforeReboot + 500);
 
+    // Permanent cosmetics, free re-equips and one-shot reactions use the same wallet.
+    const stock = new ProfileStore({ filePath: path.join(dir, "goods.json") });
+    const { token } = stock.register({ username: "Collector", password: "sandboxonly" });
+    const bought = stock.buyCosmetic(token, "cardBack", "back_pot");
+    assert.strictEqual(bought.profile.cash, 2000 - 360 + 150); // first_shop
+    assert.strictEqual(bought.profile.cosmetics.equipped.cardBack, "back_pot");
+    assert.throws(() => stock.buyCosmetic(token, "cardBack", "back_pot"), e => e.code === "ALREADY_OWNED");
+    stock.equipCosmetic(token, "cardBack", "classic_red");
+    stock.equipCosmetic(token, "cardBack", "back_pot");
+    const decorated = stock.buyTavernDecor(token, "wall", "wall_pot");
+    assert.strictEqual(decorated.profile.cash, bought.profile.cash - 520);
+    assert.strictEqual(decorated.publicTavern.decor.wall.id, "wall_pot");
+    assert.throws(() => stock.buyTavernDecor(token, "wall", "wall_pot"), e => e.code === "ALREADY_OWNED");
+    assert.throws(() => stock.buyTavernDecor(token, "wall", "wall_gram"), e => e.code === "INSUFFICIENT_COINS");
+    let expected = decorated.profile.cash;
+    for (const [id, price] of [["clink", 15], ["play_record", 35], ["pour_tea", 10], ["chime", 20]]) {
+      expected -= price;
+      assert.strictEqual(stock.spendInteraction(token, id).profile.cash, expected);
+    }
+    const saved = new ProfileStore({ filePath: path.join(dir, "goods.json") }).getByToken(token);
+    assert.strictEqual(saved.cash, expected);
+    assert.strictEqual(saved.cosmetics.equipped.cardBack, "back_pot");
+    assert.strictEqual(saved.tavern.decorEquipped.wall, "wall_pot");
+    const regular = stock.register({ username: "Regular", password: "sandboxonly", excludeFromLeaderboard: true });
+    assert.strictEqual(regular.profile.excludeFromLeaderboard, undefined);
+    stock.accounts.get("collector").excludeFromLeaderboard = true;
+    stock._save();
+    const scores = new ProfileStore({ filePath: path.join(dir, "goods.json") });
+    for (const board of ["coins", "realProfit", "aiProfit", "wins", "tavern"]) {
+      assert.deepStrictEqual(scores.getLeaderboard(board).map(p => p.username), ["Regular"]);
+    }
+
     // 10. 向下兼容迁移 v1 存档
     const v1Path = path.join(dir, "v1.json");
     fs.writeFileSync(

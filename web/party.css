@@ -1,0 +1,64 @@
+/* Compact home shortcuts, using the existing frontier palette. */
+.trail-menu #trail-continue {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;
+  border:1px solid #cb9956aa;border-left:4px solid #f0bb6e;
+  background:linear-gradient(110deg,#102d2df7,#101f32ec);border-radius:10px;
+  color:#f5e6c9;text-align:left;padding:11px 16px;line-height:1.4;
+}
+#trail-continue[hidden],.show-solo #trail-continue {display:none!important}
+#trail-continue b {font-size:17px;color:#ffda91}
+#trail-continue span {font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trail-continue small {color:#bcd6ca;font-size:12px}
+#trail-continue em {grid-row:1/4;grid-column:2;align-self:center;font:28px Georgia;color:var(--trail-gold)}
+.trail-library {margin:0 0 12px;color:#ffe1a9;font-size:13px}
+.trail-library summary {padding:8px 0;cursor:pointer;font-weight:bold;width:fit-content}
+#trail-storage-note:not(:empty) {display:block;padding:5px 0;color:#ffc1a1}
+#trail-shortcuts>div {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}
+#trail-shortcuts b {margin-right:4px}
+#trail-pins {display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:5px}
+.trail-menu .trail-library button {font:600 13px/1.4 system-ui;color:#ffedcf;background:#172334ed;
+  border:1px solid #d7b17f61;border-radius:8px;min-height:36px;padding:6px 10px}
+.trail-menu .trail-library button[aria-pressed=true] {border-color:#e2bd7e;color:#ffda8f;background:#523015}
+@media (orientation:portrait) {
+  #start-menu-overlay:not(.show-solo) .trail-menu:has(#trail-continue:not([hidden])) {padding-top:12vh}
+}
+@media (max-height:475px) and (orientation:landscape) {
+  .trail-menu:has(#trail-continue:not([hidden])) .trail-brand :is(.trail-kicker,.trail-suits){display:none}
+  .trail-menu #trail-continue {padding:6px 12px}
+  .trail-menu:has(#trail-continue:not([hidden])) .trail-brand h1{font-size:34px}
+}
+
+/* Party controls use the gift slot while the table is in points-only mode. */
+#party-choice:not(.hidden) {
+  display:flex;gap:12px;align-items:center;cursor:pointer;padding:12px;border-radius:10px;
+  background:#251b16;border:1px solid #875d37;color:#ffe4a1;text-align:left;
+}
+#party-choice:has(:checked){border-color:#ffc966;background:#402b18}
+#party-create{width:19px;height:19px;flex:none;accent-color:#ffcd71}
+#party-choice small,#party-dialog small{display:block;color:#d5c3a5;font-size:13px;line-height:1.55;margin-top:4px}
+#party-open:not(.hidden){display:flex;color:#ffdb87;min-width:42px;padding-inline:6px;font-size:13px}
+#party-dialog{
+  width:min(440px,92vw);max-height:86vh;max-height:86dvh;overflow:auto;box-sizing:border-box;
+  color:#fae9ce;margin:auto;padding:18px;border:1px solid #b47d42;border-radius:15px;
+  background:linear-gradient(155deg,#39271a,#170f0c 58%);box-shadow:0 16px 70px #000a;
+  font:15px/1.55 system-ui,sans-serif;text-align:left;overflow-wrap:anywhere;
+}
+#party-dialog::backdrop{background:#0d0804bf}
+#party-dialog header,#party-results section div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#party-dialog h2{font-size:21px;margin:0;color:#ffda90}
+#party-dialog p{margin:8px 0}
+#party-controls{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+#party-controls p{width:100%}
+#party-dialog button,#party-hold{
+  border-radius:9px;background:#4b321e;border:1px solid #986c40;padding:8px 11px;
+  font:600 14px/1.5 system-ui,sans-serif;cursor:pointer;color:#ffdfa6;
+}
+#party-dialog button:disabled{opacity:.5;cursor:default}
+#party-dialog button:enabled:hover{background:#694729}
+#party-results{margin-top:12px}
+#party-results section{border-top:1px solid #976c405e;margin-top:10px;padding-top:10px}
+#party-results b{display:block;font-weight:500}
+#party-results section div :is(span,strong){white-space:nowrap}
+#party-results strong,#party-countdown{color:#ffce77}
+#party-hold{position:fixed;inset:45% auto auto 50%;transform:translate(-50%,-50%);z-index:2200;width:max-content;max-width:88vw;box-shadow:0 5px 35px #000b}
+:is(#party-hold,#party-last,#party-lobby,#party-open,#party-choice,.lan-field:has(#lan-cfg-game-picker)).hidden{display:none!important}

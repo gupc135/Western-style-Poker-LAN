@@ -757,7 +757,7 @@ export class DoudizhuView {
           makeBtn(isRobMode ? "切叫分制" : "切抢地主", "secondary", () => this.onBidModeChange(nextMode))
         );
       }
-      if (this.isLan && me && me.chips < (st.baseBet || 10) * 6) {
+      if (this.isLan && !st.party && me && me.chips < (st.baseBet || 10) * 6) {
         ctrlActions.appendChild(makeBtn("补码", "warning", () => this.onRebuy()));
       }
       if (!this.isLan || isHost) {
@@ -772,9 +772,9 @@ export class DoudizhuView {
 
     if (this.isLan) {
       if (typeof this.onToggleLobby === "function") {
-        ctrlActions.appendChild(makeBtn("房间大厅", "secondary", () => this.onToggleLobby()));
+        ctrlActions.appendChild(makeBtn(st.party ? "聚会战报" : "房间大厅", "secondary", () => this.onToggleLobby()));
       }
-      if (isHost && typeof this.onReturnLobby === "function") {
+      if (!st.party && isHost && typeof this.onReturnLobby === "function") {
         ctrlActions.appendChild(makeBtn("换玩法", "purple", () => this.onReturnLobby()));
       }
     }

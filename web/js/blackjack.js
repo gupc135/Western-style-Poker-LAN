@@ -838,9 +838,9 @@ function init(saved) {
   syncUI(true);
 }
 
-function syncFromWallet(coins) {
+function creditReward(coins) {
   if (!state) return;
-  state.bankroll = Math.max(0, Math.round(Number(coins) || 0));
+  state.bankroll += Math.max(0, Math.round(Number(coins) || 0));
   syncUI(true);
 }
 
@@ -869,5 +869,6 @@ function reset() {
   init();
 }
 
-export const BlackjackGame = { init, reset, destroy, syncFromWallet };
+export const BlackjackGame = { init, reset, destroy, creditReward,
+  canSave: () => !state?.isBusy };
 export default BlackjackGame;

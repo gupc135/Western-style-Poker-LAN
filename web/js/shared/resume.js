@@ -5,18 +5,23 @@ let active = null;
 let attempt = 0;
 const dialog = document.getElementById("resume-dialog");
 const status = document.getElementById("save-status");
-const slots = new SaveSlots(ProfileClient, {
+export const slots = new SaveSlots(ProfileClient, {
   getItem: key => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value),
 }, (mode, text) => {
   if (active?.mode === mode) status.textContent = text;
+  if (!active) window.dispatchEvent(new Event("wsp-slot-change"));
 });
 
 export function saveTable(mode, state) {
   if (!active || active.mode !== mode || active.key !== slots.key(mode)) return;
+  active.pending = state;
   try {
     const raw = JSON.stringify(state, (_, v) => v instanceof Set ? [...v] : v);
-    if (raw === active.last) return;
+    if (raw === active.last) {
+      active.pending = null;
+      return;
+    }
     const prior = active.last && slots.read(mode);
     if (prior && prior.slot.id !== active.id) {
       status.textContent = "另一个窗口已存档 · 请重新进入";
@@ -25,9 +30,30 @@ export function saveTable(mode, state) {
     const next = slots.checkpoint(mode, state, prior ? prior.base : active.base);
     active.last = raw;
     active.id = next.id;
+    active.pending = null;
   } catch {
     status.textContent = "未能存档 · 请检查存储空间";
   }
+}
+
+export function playing() {
+  return !!active && active.key === slots.key(active.mode);
+}
+
+// Confirm the last playable state is durable before releasing timers and the view.
+export function confirmCheckpoint() {
+  if (!playing()) return false;
+  const { mode, pending } = active;
+  if (pending) saveTable(mode, pending);
+  if (active.pending || !active.last) return false;
+  try {
+    const saved = slots.read(mode);
+    if (saved?.slot.id === active.id && JSON.stringify(saved.slot.state) === active.last) return true;
+    status.textContent = "本机存档已改变 · 未覆盖";
+  } catch {
+    status.textContent = "存档读取失败 · 请检查存储空间";
+  }
+  return false;
 }
 
 export function flush() {
@@ -35,11 +61,12 @@ export function flush() {
 }
 export function leaveTable() {
   ++attempt;
-  flush();
+  const pending = flush();
   active = null;
   status.hidden = true;
   dialog.hidden = true;
   dialog.replaceChildren();
+  return pending;
 }
 function retry() {
   if (ProfileClient.isLoggedIn()) for (const mode of modes) slots.flush(mode);

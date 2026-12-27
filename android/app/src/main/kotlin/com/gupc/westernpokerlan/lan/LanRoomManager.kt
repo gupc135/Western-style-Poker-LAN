@@ -39,6 +39,7 @@ data class HumanPlayer(
     var chips: Int,
     var disconnectedAt: Long = 0L,
     var lastEmoteTs: Long = 0L,
+    var partyMember: Int = 0,
 )
 
 sealed class ActiveGameEngine {
@@ -91,6 +92,7 @@ class LanRoom(
     var activeEngine: ActiveGameEngine? = null,
     var turnDeadlineTs: Long? = null,
 ) {
+    internal var party: LanParty? = null
     val holdemEngine: HoldemEngine?
         get() = (activeEngine as? ActiveGameEngine.Holdem)?.engine
     val ddzEngine: DoudizhuEngine?
@@ -111,6 +113,8 @@ class LanRoomManager(
     private val disconnectTurnGraceMs: Long = 5000L,
     private val hostFailoverGraceMs: Long = 8000L,
     private val emoteCooldownMs: Long = 1500L,
+    private val partyHoldMs: Long = LanParty.HOLD_MS,
+    private val mahjongSource: (String) -> String = { error("Missing bundled Mahjong rules") },
 ) {
     private val rooms = linkedMapOf<String, LanRoom>()
     private val sessions = ConcurrentHashMap<WsClientSession, SessionMeta>()
@@ -120,6 +124,7 @@ class LanRoomManager(
     private val aiTasks = ConcurrentHashMap<String, ScheduledFuture<*>>()
     private val turnTimeoutTasks = ConcurrentHashMap<String, ScheduledFuture<*>>()
     private val runoutTasks = ConcurrentHashMap<String, ScheduledFuture<*>>()
+    private val partyExpiryTasks = ConcurrentHashMap<String, ScheduledFuture<*>>()
     private val hostGraceTasks = ConcurrentHashMap<String, ScheduledFuture<*>>()
     private val rng = SecureRandom()
     private val codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -194,6 +199,7 @@ class LanRoomManager(
     fun listRoomsJson(): JSONArray = synchronized(this) {
         val arr = JSONArray()
         for (room in rooms.values.sortedByDescending { it.createdAt }) {
+            if (room.party != null) continue
             val hostNick = room.players[room.hostId]?.nickname ?: "房主"
             val active = room.activeEngine
             val totalSeated = if (room.status == "playing" && active != null) {
@@ -227,7 +233,10 @@ class LanRoomManager(
         arr
     }
 
+    @Synchronized
     fun shutdown() {
+        partyExpiryTasks.values.forEach { it.cancel(false) }
+        partyExpiryTasks.clear()
         aiTasks.values.forEach { it.cancel(true) }
         aiTasks.clear()
         turnTimeoutTasks.values.forEach { it.cancel(true) }
@@ -244,9 +253,9 @@ class LanRoomManager(
         sendJson(
             session,
             "connected",
-            JSONObject()
+            LanParty.advertise(JSONObject())
                 .put("serverVersion", SERVER_VERSION)
-                .put("teamGames", JSONArray().put("guandan").put("bridge"))
+                .put("teamGames", (listOf("guandan","bridge") + ScriptTableHost.sizes.keys + ScriptTableHost.bluffModes).array())
                 .put("limits", JSONObject().put("minSeats", 2).put("maxSeats", 8)),
         )
     }
@@ -259,8 +268,18 @@ class LanRoomManager(
         val effect = synchronized(this) {
             val r = rooms[code] ?: return@synchronized null
             val p = r.players[pid] ?: return@synchronized null
+            // A replacement socket may already have claimed this seat before the close callback.
+            if (r.party != null && sessions.values.any { it.roomCode == code && it.playerId == pid })
+                return@synchronized null
             p.connected = false
             p.disconnectedAt = System.currentTimeMillis()
+            r.party?.let {
+                it.changed(r)
+                r.turnDeadlineTs = null
+                clearAllTimersForRoom(code)
+                schedulePartyExpiryLocked(r)
+                return@synchronized CloseEffect(r, shortenTurn = false, scheduleHostGrace = false)
+            }
 
             val active = r.activeEngine
             val shouldShortenTurn = if (r.status == "playing" && active != null) {
@@ -324,6 +343,7 @@ class LanRoomManager(
         if (effect.room.status == "playing" && effect.room.activeEngine != null) {
             broadcastGame(effect.room)
         }
+        if (effect.room.party != null) return
         if (effect.shortenTurn || effect.room.activeEngine is ActiveGameEngine.PairGame) {
             scheduleRoomProgression(effect.room)
         }
@@ -370,16 +390,22 @@ class LanRoomManager(
                     sendJson(
                         session,
                         "room_list",
-                        JSONObject().put("rooms", listRoomsJson()),
+                        LanParty.advertise(JSONObject().put("rooms", listRoomsJson())),
                         reqId,
                     )
                 }
 
                 "create_room" -> {
                     val (oldLeave, newRoom, host) = synchronized(this) {
+                        rejectPartyRedirectLocked(meta)
+                        val cfg = normalizeConfig(payload, null, 1)
+                        val party = if (payload.optBoolean("party", false)) {
+                            LanParty.requireVersion(payload)
+                            LanParty.checkConfig(cfg, payload)
+                            LanParty(partyHoldMs)
+                        } else null
                         val prev = leaveLocked(meta.roomCode, meta.playerId)
                         val code = generateRoomCodeLocked()
-                        val cfg = normalizeConfig(payload, null, 1)
                         val player = HumanPlayer(
                             playerId = genId("p"),
                             reconnectToken = genHex(16),
@@ -392,6 +418,8 @@ class LanRoomManager(
                         )
                         val created = LanRoom(code, player.playerId, cfg)
                         created.players[player.playerId] = player
+                        created.party = party
+                        party?.changed(created, resetReady = true)
                         rooms[code] = created
                         meta.roomCode = code
                         meta.playerId = player.playerId
@@ -414,17 +442,31 @@ class LanRoomManager(
 
                 "join_room" -> {
                     val res = synchronized(this) {
+                        rejectPartyRedirectLocked(meta)
                         val code = payload.optString("roomCode", "").trim().uppercase()
+                        val target = rooms[code] ?: throw EngineException("ROOM_NOT_FOUND", "房间不存在或已解散")
+                        val party = target.party
+                        val savedId = payload.optString("partyId", "")
+                        if (savedId.isNotEmpty() && party?.id != savedId)
+                            throw EngineException("PARTY_EXPIRED", "上次聚会已结束，不能用原凭据进入新房间")
+                        val token = payload.optString("reconnectToken", "").trim()
+                        val existing = if (token.isEmpty()) null else target.players.values.firstOrNull { it.reconnectToken == token }
+                        if (party != null) {
+                            LanParty.requireVersion(payload)
+                            if (token.isNotEmpty() && (existing == null || party.expired(existing, System.currentTimeMillis())))
+                                throw EngineException("PARTY_EXPIRED", "聚会座位已失效，请重新输入房号加入")
+                            if (existing == null && target.status != "lobby")
+                                throw EngineException("GAME_IN_PROGRESS", "请等待本局结束或使用原座位重连")
+                            if (existing == null && target.players.size >= target.config.maxSeats)
+                                throw EngineException("ROOM_FULL", "聚会房已满")
+                        }
                         val prev = if (meta.roomCode != null && meta.roomCode != code) {
                             leaveLocked(meta.roomCode, meta.playerId)
                         } else {
                             LeaveOutcome(null, false)
                         }
-                        val target = rooms[code] ?: throw EngineException("ROOM_NOT_FOUND", "房间不存在或已解散")
-                        val token = payload.optString("reconnectToken", "").trim()
 
                         if (token.isNotEmpty()) {
-                            val existing = target.players.values.firstOrNull { it.reconnectToken == token }
                             if (existing != null) {
                                 existing.connected = true
                                 existing.disconnectedAt = 0L
@@ -438,6 +480,12 @@ class LanRoomManager(
                                 meta.roomCode = target.roomCode
                                 meta.playerId = existing.playerId
 
+                                if (party != null) {
+                                    party.changed(target)
+                                    schedulePartyExpiryLocked(target)
+                                    refreshTurnDeadlineLocked(target)
+                                    return@synchronized JoinOutcome(prev, target, existing, true, true)
+                                }
                                 val active = target.activeEngine
                                 val shouldRestore = if (target.status == "playing" && active != null) {
                                     when (active) {
@@ -505,6 +553,7 @@ class LanRoomManager(
                             chips = target.config.startingChips,
                         )
                         target.players[joined.playerId] = joined
+                        party?.changed(target, resetReady = true)
                         reconcileLobbyAiConfigLocked(target)
                         meta.roomCode = target.roomCode
                         meta.playerId = joined.playerId
@@ -549,9 +598,28 @@ class LanRoomManager(
                     sendJson(session, "action_ack", JSONObject().put("ok", true), reqId)
                 }
 
+                "end_party" -> {
+                    val (report, recipients) = synchronized(this) {
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
+                        val party = r.party
+                        if (party == null || r.hostId != pid) throw EngineException("NOT_HOST", "只有聚会房主可以散场")
+                        clearAllTimersForRoom(r.roomCode)
+                        rooms.remove(r.roomCode)
+                        val peers = sessions.entries.filter { it.value.roomCode == r.roomCode }.map {
+                            it.value.roomCode = null
+                            it.value.playerId = null
+                            it.key
+                        }
+                        party.report() to peers
+                    }
+                    for (peer in recipients) sendJson(peer, "party_ended", report)
+                }
+
+                "send_interaction" -> throw EngineException("PARTY_CASUAL", "手机房主仅支持免费表情")
+
                 "update_room_config", "switch_game" -> {
                     val room = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         val isEndedPlaying = r.status == "playing" && r.activeEngine?.phase == "ended"
                         if (isEndedPlaying) {
                             maybeFailoverDisconnectedHostLocked(r, forceIfPastGrace = true)
@@ -561,6 +629,7 @@ class LanRoomManager(
                             throw EngineException("GAME_IN_PROGRESS", "牌局进行中无法修改配置，请等待本局结束")
                         }
                         val nextCfg = normalizeConfig(payload, r.config, r.players.size)
+                        if (r.party != null) LanParty.checkConfig(nextCfg, payload)
 
                         if (isEndedPlaying) {
                             clearAllTimersForRoom(r.roomCode)
@@ -591,6 +660,7 @@ class LanRoomManager(
                             p.seatIndex = freeSeat
                             usedSeats.add(freeSeat)
                         }
+                        r.party?.changed(r, resetReady = true)
                         r
                     }
                     sendJson(session, "action_ack", JSONObject().put("ok", true), reqId)
@@ -599,7 +669,7 @@ class LanRoomManager(
 
                 "return_to_lobby" -> {
                     val room = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         maybeFailoverDisconnectedHostLocked(r, forceIfPastGrace = true)
                         if (r.hostId != pid) throw EngineException("NOT_HOST", "只有房主可以返回大厅")
                         clearAllTimersForRoom(r.roomCode)
@@ -610,6 +680,7 @@ class LanRoomManager(
                             p.ready = true
                         }
                         reconcileLobbyAiConfigLocked(r)
+                        r.party?.changed(r, resetReady = true)
                         r
                     }
                     sendJson(session, "action_ack", JSONObject().put("ok", true), reqId)
@@ -618,7 +689,7 @@ class LanRoomManager(
 
                 "toggle_ready" -> {
                     val room = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         val p = r.players[pid] ?: throw EngineException("PLAYER_NOT_IN_ROOM", "不在房间中")
                         if (r.status != "lobby") throw EngineException("GAME_IN_PROGRESS", "牌局进行中无需准备")
                         p.ready = if (payload.has("ready")) payload.optBoolean("ready", !p.ready) else !p.ready
@@ -630,7 +701,7 @@ class LanRoomManager(
 
                 "start_game" -> {
                     val room = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         if (r.hostId != pid) throw EngineException("NOT_HOST", "只有房主可以开始牌局")
                         if (r.status != "lobby") throw EngineException("GAME_IN_PROGRESS", "牌局已经开始")
                         reconcileLobbyAiConfigLocked(r)
@@ -688,6 +759,11 @@ class LanRoomManager(
                                 eng.startHand()
                                 ActiveGameEngine.Tuolaji(eng)
                             }
+                            in ScriptTableHost.sizes, in ScriptTableHost.bluffModes -> {
+                                val eng = ScriptTableHost(r.config.gameType, seats, mahjongSource)
+                                eng.startHand()
+                                ActiveGameEngine.PairGame(eng)
+                            }
                             "guandan", "bridge" -> {
                                 val eng = if (r.config.gameType=="bridge") BridgeTable(seats)
                                     else GuandanTable(seats,r.config.baseBet)
@@ -723,6 +799,7 @@ class LanRoomManager(
 
                         r.activeEngine = active
                         r.status = "playing"
+                        r.party?.begin(r, seats)
                         syncChipsLocked(r)
                         refreshTurnDeadlineLocked(r, forceReset = true)
                         r
@@ -736,7 +813,7 @@ class LanRoomManager(
                 "player_action" -> {
                     var skipProgression = false
                     val room = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         val active = r.activeEngine ?: throw EngineException("GAME_NOT_STARTED", "牌局尚未开始")
                         when (active) {
                             is ActiveGameEngine.Holdem -> {
@@ -825,7 +902,7 @@ class LanRoomManager(
 
                 "next_hand" -> {
                     val room = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         val active = r.activeEngine ?: throw EngineException("GAME_NOT_STARTED", "牌局尚未开始")
                         // 若房主已断线超过宽限期，先顺延房主避免结算卡死
                         maybeFailoverDisconnectedHostLocked(r, forceIfPastGrace = true)
@@ -840,6 +917,7 @@ class LanRoomManager(
                             is ActiveGameEngine.PairGame -> active.engine.startHand()
                             is ActiveGameEngine.Tractor -> active.engine.startHand()
                         }
+                        r.party?.begin(r, buildLobbySeatsLocked(r))
                         syncChipsLocked(r)
                         refreshTurnDeadlineLocked(r, forceReset = true)
                         r
@@ -852,7 +930,7 @@ class LanRoomManager(
 
                 "rebuy" -> {
                     val room = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         val active = r.activeEngine ?: throw EngineException("GAME_NOT_STARTED", "牌局尚未开始")
                         when (active) {
                             is ActiveGameEngine.Holdem -> active.engine.rebuyPlayer(pid, r.config.startingChips)
@@ -873,7 +951,7 @@ class LanRoomManager(
 
                 "send_emote" -> {
                     val (roomCode, emotePayload) = synchronized(this) {
-                        val (r, pid) = requireRoomAndPlayerLocked(meta)
+                        val (r, pid) = requireRoomAndPlayerLocked(meta, type, payload)
                         val p = r.players[pid] ?: throw EngineException("PLAYER_NOT_IN_ROOM", "不在房间中")
                         val now = System.currentTimeMillis()
                         if (now - p.lastEmoteTs < emoteCooldownMs) {
@@ -921,8 +999,8 @@ class LanRoomManager(
     }
 
     private fun aiNeededForLobbyLocked(room: LanRoom): Int = when (room.config.gameType) {
-        "doudizhu" -> max(0, 3 - room.players.size)
-        "guandan", "bridge", "tractor" -> max(0, 4 - room.players.size)
+        "doudizhu", "mahstar" -> max(0, 3 - room.players.size)
+        in FOUR_PLAYER_GAMES -> max(0, 4 - room.players.size)
         else -> if (room.config.fillWithAI) {
             minOf(room.config.aiCount, max(0, room.config.maxSeats - room.players.size))
         } else 0
@@ -930,7 +1008,7 @@ class LanRoomManager(
 
     private fun reconcileLobbyAiConfigLocked(room: LanRoom) {
         when (room.config.gameType) {
-            "doudizhu" -> {
+            "doudizhu", "mahstar" -> {
                 val remaining = max(0, 3 - room.players.size)
                 room.config = room.config.copy(
                     maxSeats = 3,
@@ -938,7 +1016,7 @@ class LanRoomManager(
                     aiCount = remaining,
                 )
             }
-            "guandan", "bridge", "tractor" -> {
+            in FOUR_PLAYER_GAMES -> {
                 val remaining = max(0, 4 - room.players.size)
                 room.config = room.config.copy(
                     maxSeats = 4,
@@ -964,17 +1042,26 @@ class LanRoomManager(
         }
     }
 
-    private fun requireRoomAndPlayerLocked(meta: SessionMeta): Pair<LanRoom, String> {
+    private fun rejectPartyRedirectLocked(meta: SessionMeta) {
+        val code = meta.roomCode ?: return
+        if (rooms[code]?.party != null) throw EngineException("PARTY_SEATED", "请先退出当前聚会")
+    }
+
+    private fun requireRoomAndPlayerLocked(meta: SessionMeta, type: String, payload: JSONObject): Pair<LanRoom, String> {
         val code = meta.roomCode ?: throw EngineException("NOT_IN_ROOM", "请先创建或加入房间")
         val pid = meta.playerId ?: throw EngineException("NOT_IN_ROOM", "请先创建或加入房间")
         val r = rooms[code] ?: throw EngineException("ROOM_NOT_FOUND", "房间不存在")
+        if (r.players[pid]?.connected != true) throw EngineException("NOT_IN_ROOM", "座位已失效")
+        r.party?.checkAction(r, type, payload)
         return r to pid
     }
 
-    private fun leaveLocked(roomCode: String?, playerId: String?): LeaveOutcome {
+    private fun leaveLocked(roomCode: String?, playerId: String?, reason: String = "玩家主动退出"): LeaveOutcome {
         if (roomCode == null || playerId == null) return LeaveOutcome(null, false)
         val r = rooms[roomCode] ?: return LeaveOutcome(null, false)
-        if (r.players.remove(playerId) == null) return LeaveOutcome(null, false)
+        if (playerId !in r.players) return LeaveOutcome(null, false)
+        r.party?.finish(r, reason)
+        r.players.remove(playerId)
 
         if (r.players.isEmpty()) {
             rooms.remove(roomCode)
@@ -991,6 +1078,17 @@ class LanRoomManager(
             clearHostGraceTimer(roomCode)
         }
 
+        r.party?.let {
+            clearAllTimersForRoom(roomCode)
+            r.activeEngine = null
+            r.turnDeadlineTs = null
+            r.status = "lobby"
+            r.players.values.sortedBy { p -> p.seatIndex }.forEachIndexed { index, p -> p.seatIndex = index }
+            reconcileLobbyAiConfigLocked(r)
+            it.changed(r, resetReady = true)
+            schedulePartyExpiryLocked(r)
+            return LeaveOutcome(r, false)
+        }
         if (r.status == "lobby") {
             reconcileLobbyAiConfigLocked(r)
         }
@@ -1018,6 +1116,7 @@ class LanRoomManager(
     }
 
     private fun maybeFailoverDisconnectedHostLocked(room: LanRoom, forceIfPastGrace: Boolean): Boolean {
+        if (room.party != null) return false
         val host = room.players[room.hostId] ?: return false
         if (host.connected) return false
         val inTransferableState = room.status == "lobby" || room.activeEngine?.phase == "ended"
@@ -1035,6 +1134,7 @@ class LanRoomManager(
     }
 
     private fun syncChipsLocked(room: LanRoom) {
+        if (room.activeEngine?.phase == "ended") room.party?.finish(room)
         val active = room.activeEngine ?: return
         when (active) {
             is ActiveGameEngine.Holdem -> {
@@ -1075,7 +1175,7 @@ class LanRoomManager(
 
     private fun refreshTurnDeadlineLocked(room: LanRoom, forceReset: Boolean = true) {
         val active = room.activeEngine
-        if (active == null) {
+        if (active == null || (room.party != null && room.players.values.any { !it.connected })) {
             room.turnDeadlineTs = null
             return
         }
@@ -1250,7 +1350,31 @@ class LanRoomManager(
         hostGraceTasks.remove(roomCode)?.cancel(false)
     }
 
+    // Only one hold timer per room. A cancelled callback can already be waiting for the lock.
+    private fun schedulePartyExpiryLocked(room: LanRoom) {
+        val party = room.party ?: return
+        val code = room.roomCode
+        val generation = ++party.expiryGeneration
+        partyExpiryTasks.remove(code)?.cancel(false)
+        if (scheduler.isShutdown) return
+        val first = room.players.values.filterNot { it.connected }.minOfOrNull { it.disconnectedAt } ?: return
+        val delay = max(1L, first + party.holdMs + 1L - System.currentTimeMillis())
+        partyExpiryTasks[code] = scheduler.schedule({
+            val notify = synchronized(this) {
+                if (rooms[code] !== room || party.expiryGeneration != generation || scheduler.isShutdown)
+                    return@synchronized false
+                val now = System.currentTimeMillis()
+                val expired = room.players.values.filter { party.expired(it, now) }
+                for (player in expired) leaveLocked(code, player.playerId, "断线超过 3 分钟")
+                if (expired.isEmpty()) schedulePartyExpiryLocked(room)
+                expired.isNotEmpty() && rooms[code] === room
+            }
+            if (notify) broadcastRoom(room)
+        }, delay, TimeUnit.MILLISECONDS)
+    }
+
     private fun clearAllTimersForRoom(roomCode: String) {
+        partyExpiryTasks.remove(roomCode)?.cancel(false)
         clearAITimer(roomCode)
         clearTurnTimeoutTimer(roomCode)
         clearRunoutTimer(roomCode)
@@ -1258,6 +1382,7 @@ class LanRoomManager(
     }
 
     private fun scheduleHostFailoverIfNeeded(room: LanRoom) {
+        if (room.party != null) return
         val code = room.roomCode
         val needGrace = synchronized(this) {
             val r = rooms[code] ?: return@synchronized false
@@ -1291,8 +1416,12 @@ class LanRoomManager(
     /**
      * 统一推进器：支持德州（全下跑马/AI/超时）、斗地主（AI/托管/超时）、明牌斗牛（并发 AI + 并发人类超时）与结算态房主顺延
      */
+    @Synchronized
     private fun scheduleRoomProgression(room: LanRoom) {
         val code = room.roomCode
+        if (rooms[code] !== room || scheduler.isShutdown) return
+        val generation = room.party?.let { ++it.turnGeneration }
+        if (room.party != null && room.players.values.any { !it.connected }) return
         clearAITimer(code)
         clearTurnTimeoutTimer(code)
         clearRunoutTimer(code)
@@ -1502,6 +1631,7 @@ class LanRoomManager(
                     aiTasks.remove(code)
                     val updated = synchronized(this) {
                         val r = rooms[code] ?: return@synchronized null
+                        if (room !== r || r.party?.turnGeneration != generation) return@synchronized null
                         val eng = r.ddzEngine ?: return@synchronized null
                         if (eng.phase !in DDZ_ACTIVE_PHASES || eng.turnSeat < 0) return@synchronized null
                         val actor = eng.getPlayerBySeat(eng.turnSeat) ?: return@synchronized null
@@ -1524,6 +1654,7 @@ class LanRoomManager(
                     turnTimeoutTasks.remove(code)
                     val updated = synchronized(this) {
                         val r = rooms[code] ?: return@synchronized null
+                        if (room !== r || r.party?.turnGeneration != generation) return@synchronized null
                         val eng = r.ddzEngine ?: return@synchronized null
                         if (eng.phase !in DDZ_ACTIVE_PHASES || eng.turnSeat != task.seatIndex) return@synchronized null
                         val actor = eng.getPlayerBySeat(eng.turnSeat) ?: return@synchronized null
@@ -1749,6 +1880,7 @@ class LanRoomManager(
                 queue[code] = scheduler.schedule({
                     val updated = synchronized(this) {
                         val r = rooms[code] ?: return@synchronized null
+                        if (room !== r || r.party?.turnGeneration != generation) return@synchronized null
                         val eng = (r.activeEngine as? ActiveGameEngine.PairGame)?.engine ?: return@synchronized null
                         // Discard stale jobs after reconnects, changes of controller or a new deal.
                         if (task.engine !== eng || eng.revision!=task.revision || eng.actor?.playerId!=task.actor ||
@@ -1849,6 +1981,7 @@ class LanRoomManager(
                     JSONObject()
                         .put("seatIndex", seat)
                         .put("playerId", h.playerId)
+                        .apply { if (room.party != null) put("member", h.partyMember) }
                         .put("nickname", h.nickname)
                         .put("avatar", h.avatar)
                         .put("isAI", false)
@@ -1876,18 +2009,20 @@ class LanRoomManager(
         }
         val total = seatsArr.length()
         val validSeatCount = when (room.config.gameType) {
-            "doudizhu" -> total == 3
-            "guandan", "bridge", "tractor" -> total == 4
+            "doudizhu", "mahstar" -> total == 3
+            in FOUR_PLAYER_GAMES -> total == 4
             else -> total in 2..8
         }
         JSONObject()
             .put("roomCode", room.roomCode)
             .put("status", room.status)
+            .apply { room.party?.let { put("party", it.snapshot(room)) } }
             .put("hostId", room.hostId)
             .put(
                 "config",
                 JSONObject()
                     .put("gameType", room.config.gameType)
+                    .apply { if (room.party != null) put("walletMode", "casual") }
                     .put("maxSeats", room.config.maxSeats)
                     .put("smallBlind", room.config.smallBlind)
                     .put("bigBlind", room.config.bigBlind)
@@ -1901,7 +2036,7 @@ class LanRoomManager(
             )
             .put("humanCount", room.players.size)
             .put("totalSeated", total)
-            .put("canStart", validSeatCount && room.players.values.all { it.ready })
+            .put("canStart", validSeatCount && room.players.values.all { it.ready && (room.party == null || it.connected) })
             .put("seats", seatsArr)
     }
 
@@ -1957,6 +2092,8 @@ class LanRoomManager(
             )
 
             is ActiveGameEngine.Holdem -> buildHoldemGameViewLocked(room, active.engine, viewerId)
+        }.apply {
+            room.party?.stampGame(this)
         }
     }
 
@@ -2050,7 +2187,10 @@ class LanRoomManager(
     }
 
     private fun broadcastRoom(room: LanRoom) {
-        val payload = JSONObject().put("room", serializeRoom(room))
+        val payload = synchronized(this) {
+            if (rooms[room.roomCode] !== room) return
+            JSONObject().put("room", serializeRoom(room))
+        }
         for ((sess, meta) in sessions.entries) {
             if (meta.roomCode == room.roomCode) sendJson(sess, "room_state", payload)
         }
@@ -2058,10 +2198,15 @@ class LanRoomManager(
 
     private fun broadcastGame(room: LanRoom) {
         if (room.activeEngine == null) return
+        if (room.party != null && room.activeEngine?.phase == "ended") broadcastRoom(room)
         for ((sess, meta) in sessions.entries) {
             val pid = meta.playerId
             if (meta.roomCode == room.roomCode && pid != null) {
-                sendJson(sess, "game_state", buildGameView(room, pid))
+                val view = synchronized(this) {
+                    if (rooms[room.roomCode] !== room || room.activeEngine == null) return
+                    if (pid !in room.players) null else buildGameView(room, pid)
+                }
+                if (view != null) sendJson(sess, "game_state", view)
             }
         }
     }
@@ -2130,9 +2275,9 @@ class LanRoomManager(
             else -> "dream"
         }
 
-        if (gameType == "doudizhu") {
+        if (gameType == "doudizhu" || gameType == "mahstar") {
             if (minRequired > 3) {
-                throw EngineException("TOO_MANY_HUMANS_FOR_DDZ", "斗地主最多支持 3 名真人，当前已有 ${minRequired} 名真人")
+                throw EngineException("TOO_MANY_HUMANS_FOR_DDZ", "三人桌最多支持 3 名真人，当前已有 ${minRequired} 名真人")
             }
             val aiNeeded = max(0, 3 - minRequired)
             return RoomConfig(
@@ -2152,7 +2297,7 @@ class LanRoomManager(
 
         if (gameType in FOUR_PLAYER_GAMES) {
             if (minRequired > 4) {
-                throw EngineException("TOO_MANY_HUMANS_FOR_${gameType.uppercase()}", "双人组队牌桌最多支持 4 名真人，当前已有 ${minRequired} 名真人")
+                throw EngineException("TOO_MANY_HUMANS_FOR_${gameType.uppercase()}", "四人桌最多支持 4 名真人，当前已有 ${minRequired} 名真人")
             }
             val aiNeeded = max(0, 4 - minRequired)
             return RoomConfig(
@@ -2170,7 +2315,7 @@ class LanRoomManager(
             )
         }
 
-        val maxSeats = if ((base.gameType == "doudizhu" || base.gameType in FOUR_PLAYER_GAMES) && !input.has("maxSeats")) {
+        val maxSeats = if ((base.gameType == "doudizhu" || base.gameType == "mahstar" || base.gameType in FOUR_PLAYER_GAMES) && !input.has("maxSeats")) {
             max(6, minRequired).coerceIn(2, 8)
         } else {
             input.optInt("maxSeats", base.maxSeats).coerceIn(2, 8)
@@ -2240,9 +2385,9 @@ class LanRoomManager(
     }
 
     companion object {
-        const val SERVER_VERSION = "2.7.0-android"
-        private val FOUR_PLAYER_GAMES = setOf("tractor", "guandan", "bridge")
-        private val VALID_GAME_TYPES = setOf("holdem", "doudizhu", "niuniu", "zhajinhua", "tuolaji") + FOUR_PLAYER_GAMES
+        val SERVER_VERSION = com.gupc.westernpokerlan.BuildConfig.VERSION_NAME + "-android"
+        private val FOUR_PLAYER_GAMES = setOf("tractor", "guandan", "bridge", "mahclassic", "mahblood", "mahred") + ScriptTableHost.bluffModes
+        private val VALID_GAME_TYPES = setOf("holdem", "doudizhu", "niuniu", "zhajinhua", "tuolaji", "mahstar") + FOUR_PLAYER_GAMES
         private val HOLDEM_ACTIVE_PHASES = setOf("preflop", "flop", "turn", "river")
         private val DDZ_ACTIVE_PHASES = setOf("bidding", "playing")
         private val NIUNIU_ACTIVE_PHASES = setOf("robbing", "betting")

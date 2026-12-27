@@ -1,6 +1,10 @@
 // Each account on each server has its own independent, versioned practice slots.
-export const modes = ["holdem", "blackjack", "domino", "knife", "doudizhu", "niuniu", "zhajinhua", "tuolaji", "tractor", "guandan", "bridge"];
+const mahjong = ["mahclassic","mahblood","mahred","mahstar"];
+const bluff = ["bluffcard","bluffdice"];
+export const modes = [...bluff, ...mahjong, "holdem", "blackjack", "domino", "knife", "doudizhu", "niuniu", "zhajinhua", "tuolaji", "tractor", "guandan", "bridge", "gambler"];
 const phases = {
+  exchange: "换三张", lack: "定缺", claim: "待响应",
+  route: "选择路线", shop: "补给站", won: "已通关", lost: "旅程结束",
   idle: "准备入座", preflop: "翻牌前", flop: "翻牌", turn: "转牌", river: "河牌", betting: "下注",
   auction: "叫牌", returning: "还贡",
   player: "玩家操作", bidding: "叫地主", robbing: "抢庄", calling: "叫主", burying: "扣底",
@@ -11,6 +15,9 @@ export function newId() {
   return globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 }
 function describe(mode, s) {
+  if (bluff.includes(mode)) return "第 "+s.deal+" 轮 · "+(s.phase==="ended"?"已结算":"第 "+(s.moves.length+1)+" 步");
+  if (mahjong.includes(mode)) return "第 "+s.round+" 局 · "+phases[s.phase]+" · 已摸 "+s.draws+" 张";
+  if (mode === "gambler") return s.round ? "第 " + s.round + " 桌 · " + phases[s.phase] + " · " + s.score + " 分" : "选择牌手";
   if (mode === "knife") return "第 " + s.level + " 关 · " + s.hits + " / " + s.goal + " · " + s.score + " 分";
   if (mode === "bridge") return "第 " + s.handNo + " 副 · " + phases[s.phase] + " · 南北 " + s.tricks[0] + " 墩";
   if (mode === "guandan") return "第 " + s.handNo + " 局 · " + phases[s.phase] + " · 手牌 " + s.players[0].cards.length + " 张";
@@ -35,6 +42,15 @@ export function validSlot(slot, mode) {
       typeof slot.info !== "string" || !Number.isSafeInteger(slot.at) || !safeTree(slot)) return false;
   const s = slot.state;
   if (!s || !Object.hasOwn(phases, s.phase)) return false;
+  if (bluff.includes(mode)) {
+    try { globalThis.BluffCore.restore(s,mode); return true; } catch { return false; }
+  }
+  if (mahjong.includes(mode)) {
+    try { globalThis.MahjongCore.restore(s,mode); return true; } catch { return false; }
+  }
+  if (mode === "gambler") {
+    try { globalThis.GamblerCore.restore(s); return true; } catch { return false; }
+  }
   if (mode === "blackjack") return ["player", "betting", "roundOver"].includes(s.phase) && !s.isBusy &&
     Array.isArray(s.shoe) && Array.isArray(s.betChips) && Array.isArray(s.playerHands) && Array.isArray(s.dealerCards) &&
     Number.isFinite(s.bankroll) && (s.phase !== "player" || !!s.playerHands[s.activeHandIndex]);
@@ -102,6 +118,39 @@ export class SaveSlots {
   write(mode, record) {
     this.storage.setItem(this.key(mode), JSON.stringify(record));
   }
+  // Only inspect this device. The normal entry flow still resolves cloud conflicts.
+  shelf() {
+    const entries = [];
+    let skipped = 0;
+    for (const mode of modes) {
+      try {
+        const record = this.read(mode);
+        if (!record) continue;
+        const { slot, dirty, conflict } = record;
+        const phase = slot.state.phase;
+        const playable = !["idle","finished","won","lost","ended","roundOver","ready"].includes(phase)
+          && !(mode === "gambler" && !slot.state.round);
+        entries.push({
+          mode, id: slot.id, at: slot.at, info: slot.info, playable,
+          status: conflict ? "待选择进度" : dirty ? "待同步" : this.client.isLoggedIn() ? "本机 · 已同步" : "本机"
+        });
+      } catch { skipped++; }
+    }
+    entries.sort((a,b) => b.at - a.at);
+    return { entries, skipped, latest: entries.find(x => x.playable), favorites: this.favorites() };
+  }
+  favorites() {
+    try {
+      const data = JSON.parse(this.storage.getItem("wsp_pins_v1:" + this.owner()));
+      return Array.isArray(data) ? [...new Set(data.filter(mode => modes.includes(mode)))] : [];
+    } catch { return []; }
+  }
+  toggleFavorite(mode) {
+    if (!modes.includes(mode)) throw new Error("未知玩法");
+    const pinned = new Set(this.favorites());
+    if (!pinned.delete(mode)) pinned.add(mode);
+    this.storage.setItem("wsp_pins_v1:" + this.owner(),JSON.stringify([...pinned]));
+  }
   checkpoint(mode, state, base) {
     const copy = JSON.parse(JSON.stringify(state, (key, value) => value instanceof Set ? [...value] : value));
     const slot = { v: 1, mode, state: copy, id: newId(), at: Date.now(), info: describe(mode, copy) };
@@ -125,13 +174,24 @@ export class SaveSlots {
     const key = this.key(mode);
     clearTimeout(this.timers.get(key));
     this.timers.delete(key);
-    if (this.writing.has(key)) return this.writing.get(key);
+    const previous = this.writing.get(key);
+    if (previous && !leaving) return previous;
+    // A previous upload may still own the old base ID. Drain its successor
+    // immediately on exit instead of relying on a timer in a closing WebView.
+    const promise = previous ? previous.then(() => {
+      if (key === this.key(mode)) return this.sendLatest(mode, true);
+    }) : this.sendLatest(mode, leaving);
+    this.writing.set(key, promise);
+    try { await promise; } finally {
+      if (this.writing.get(key) === promise) this.writing.delete(key);
+    }
+  }
+  async sendLatest(mode, leaving) {
+    const key = this.key(mode);
     let item;
     try { item = this.read(mode); } catch { return; }
     if (!item?.dirty || item.conflict) return;
-    const promise = this.upload(key, mode, item, leaving);
-    this.writing.set(key, promise);
-    try { await promise; } finally { this.writing.delete(key); }
+    return this.upload(key, mode, item, leaving);
   }
   async upload(key, mode, { slot, base }, leaving) {
     try {

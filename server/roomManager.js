@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const party = require("./party");
 const { HoldemEngine, EngineError } = require("../engine/holdemEngine");
 const { DoudizhuEngine, decideDdzAI } = require("../engine/doudizhuEngine");
 const { NiuNiuEngine, decideNiuNiuAI } = require("../engine/niuniuEngine");
@@ -9,7 +10,9 @@ const { TuolajiEngine, decideTuolajiAI } = require("../engine/tuolajiEngine");
 const { TractorEngine, decideTractorAI } = require("../engine/tractorEngine");
 const { GuandanEngine, RuleError, suggest: suggestGuandan } = require("../web/js/games/guandanCore");
 const { BridgeRoom } = require("./bridgeRoom");
-const isFourSeat = type => type === "tractor" || paired(type);
+const { ScriptRoom, isMahjong, isBluff, bluffModes, modes: mahjongModes } = require("./mahjongRoom");
+const isThreeSeat = type => type === "doudizhu" || type === "mahstar";
+const isFourSeat = type => type === "tractor" || (paired(type) && type!=="mahstar");
 const { paired, persistent, retentionMs } = require("./guandanRooms");
 const { AI_PROFILES, decideAIAction } = require("../engine/ai");
 const {
@@ -27,7 +30,7 @@ const {
 } = require("./config");
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const VALID_GAME_TYPES = new Set(["holdem", "doudizhu", "niuniu", "zhajinhua", "tuolaji", "tractor", "guandan", "bridge"]);
+const VALID_GAME_TYPES = new Set(["holdem", "doudizhu", "niuniu", "zhajinhua", "tuolaji", "tractor", "guandan", "bridge", ...mahjongModes,...bluffModes]);
 const VALID_DDZ_BID_MODES = new Set(["rob", "score"]);
 const VALID_TUOLAJI_MODES = new Set(["dream", "classic"]);
 const VALID_WALLET_MODES = new Set(["real", "casual"]);
@@ -39,6 +42,19 @@ class RoomError extends Error {
     super(message);
     this.code = code;
   }
+}
+
+function checkPartyConfig(payload, config) {
+  if (!party.modes.includes(config.gameType)) throw new RoomError("PARTY_MODE", "聚会仅支持吹牛B纸牌、骰子和斗地主");
+  if (config.walletMode !== "casual" || String(payload.walletMode || "casual").trim().toLowerCase() !== "casual")
+    throw new RoomError("PARTY_CASUAL", "聚会只计桌分，不能使用金币");
+}
+
+function checkPartyReady(room, starting = false) {
+  if (!room.party) return;
+  if (party.waiting(room).length) throw new RoomError("PARTY_PAUSED", "有人断线，正在保座");
+  if (starting && room.party.history.length >= party.maxHands)
+    throw new RoomError("PARTY_FULL", "战报已满，请结束聚会后另开一场");
 }
 
 function clampInt(value, min, max, fallback) {
@@ -106,6 +122,7 @@ function generateRoomCode(existingCodes) {
 class RoomManager {
   constructor(options = {}) {
     this.rooms = new Map();
+    this.partyEnabled = options.partyEnabled ?? (process.env.PARTY_ENABLED !== "0");
     this.emptyRoomTtlMs =
       options.emptyRoomTtlMs !== undefined ? options.emptyRoomTtlMs : EMPTY_ROOM_TTL_MS;
     this.idleRoomTtlMs =
@@ -137,6 +154,7 @@ class RoomManager {
   listRooms(viewer = null) {
     const items = [];
     for (const room of this.rooms.values()) {
+      if (room.party) continue; // 聚会仅凭房号加入
       const host = room.players.get(room.hostId);
       let totalSeated;
       if (room.status === "playing" && room.engine) {
@@ -227,7 +245,13 @@ class RoomManager {
     if (gameType === "bridge" && rawWalletMode === "real") {
       throw new RoomError("BRIDGE_POINTS_ONLY", "桥牌按定约计分，请选择娱乐房");
     }
-    const walletMode = gameType === "bridge" ? "casual" : VALID_WALLET_MODES.has(rawWalletMode)
+    if (isBluff(gameType) && rawWalletMode === "real") {
+      throw new RoomError("BLUFF_POINTS_ONLY", "吹牛B只计桌分，请选择娱乐房");
+    }
+    if (isMahjong(gameType) && rawWalletMode === "real") {
+      throw new RoomError("MAHJONG_POINTS_ONLY", "麻将按本桌积分结算，请选择娱乐房");
+    }
+    const walletMode = gameType === "bridge" || isMahjong(gameType) || isBluff(gameType) ? "casual" : VALID_WALLET_MODES.has(rawWalletMode)
       ? rawWalletMode
       : VALID_WALLET_MODES.has(prev.walletMode)
         ? prev.walletMode
@@ -249,7 +273,7 @@ class RoomManager {
     const minStarting =
       gameType === "holdem"
         ? bigBlind * 2
-        : gameType === "doudizhu" || isFourSeat(gameType)
+        : isThreeSeat(gameType) || isFourSeat(gameType)
           ? baseBet * 6
           : baseBet * 5;
     const startingChips = clampInt(
@@ -267,11 +291,11 @@ class RoomManager {
     let fillWithAI;
     let aiCount;
 
-    if (gameType === "doudizhu") {
+    if (isThreeSeat(gameType)) {
       if (minRequiredSeats > 3) {
         throw new RoomError(
           "TOO_MANY_HUMANS_FOR_DDZ",
-          `斗地主最多支持 3 名真人，当前已有 ${minRequiredSeats} 名真人`
+          `三人桌最多支持 3 名真人，当前已有 ${minRequiredSeats} 名真人`
         );
       }
       maxSeats = 3;
@@ -281,7 +305,7 @@ class RoomManager {
       if (minRequiredSeats > 4) {
         throw new RoomError(
           "TOO_MANY_HUMANS_FOR_" + gameType.toUpperCase(),
-          `四人组队玩法最多支持 4 名真人，当前已有 ${minRequiredSeats} 名真人`
+          `四人桌最多支持 4 名真人，当前已有 ${minRequiredSeats} 名真人`
         );
       }
       maxSeats = 4;
@@ -289,7 +313,7 @@ class RoomManager {
       aiCount = Math.max(0, 4 - minRequiredSeats);
     } else {
       const switchingFromFixed =
-        (prevGameType === "doudizhu" || isFourSeat(prevGameType)) &&
+        (isThreeSeat(prevGameType) || isFourSeat(prevGameType)) &&
         input.maxSeats === undefined;
       maxSeats = switchingFromFixed
         ? clampInt(Math.max(6, minRequiredSeats), MIN_SEATS, MAX_SEATS, 6)
@@ -345,6 +369,10 @@ class RoomManager {
     }
     const roomCode = generateRoomCode(this.rooms);
     const config = this.normalizeConfig(payload, null, 1);
+    if (payload.party === true) {
+      if (!this.partyEnabled || payload.partyVersion !== 1) throw new RoomError("PARTY_DISABLED", "当前版本未开放聚会房");
+      checkPartyConfig(payload, config);
+    }
     const now = Date.now();
 
     const rawWalletMode = String(payload.walletMode || "casual").toLowerCase();
@@ -396,6 +424,11 @@ class RoomManager {
       engine: null,
     };
 
+    if (payload.party === true) {
+      room.party = party.create();
+      room.tavernOwner = room.tavernSnapshot = null;
+      party.refresh(room, true);
+    }
     this.rooms.set(roomCode, room);
     return { room, player: host };
   }
@@ -406,8 +439,21 @@ class RoomManager {
       throw new RoomError("ROOM_NOT_FOUND", "房间不存在或已解散");
     }
 
+    if (payload.partyId && payload.partyId !== room.party?.id)
+      throw new RoomError("PARTY_EXPIRED", "上次聚会已结束，不能用原凭据进入新房间");
+
     // accountUsername comes from the verified session in the WebSocket handler.
-    if (paired(room.config.gameType) && payload.accountUsername) {
+    if (room.party) {
+      if (payload.partyVersion !== 1) throw new RoomError("PARTY_VERSION", "请升级客户端后再加入聚会");
+      const seats = [...room.players.values()];
+      const old = seats.find(p => p.reconnectToken === payload.reconnectToken);
+      if (payload.reconnectToken && (!old || (!old.connected && old.holdUntil < Date.now())))
+        throw new RoomError("PARTY_EXPIRED", "聚会座位已失效，请重新输入房号加入");
+      if (old && old.accountUsername !== (payload.accountUsername || null))
+        throw new RoomError("ACCOUNT_CHANGED", "请用入座时的身份重连");
+      if (!old && payload.accountUsername && seats.some(p => p.accountUsername === payload.accountUsername))
+        throw new RoomError("ALREADY_SEATED", "请在原设备重连聚会");
+    } else if (paired(room.config.gameType) && payload.accountUsername) {
       const seat = [...room.players.values()].find(p => p.accountUsername === payload.accountUsername);
       if (seat && seat.reconnectToken !== payload.reconnectToken) {
         if (seat.connected) throw new RoomError("ALREADY_SEATED", "该账号已在此桌，请先断开另一台设备");
@@ -424,6 +470,11 @@ class RoomManager {
             throw new RoomError("ACCOUNT_CHANGED", "请用入座时的账号重连");
           }
           existing.connected = true;
+          if (room.party) {
+            delete existing.holdUntil;
+            this.transferHostIfOffline(room.roomCode);
+            party.refresh(room);
+          }
           if (payload.nickname) {
             existing.nickname = sanitizeNickname(payload.nickname, existing.nickname);
           }
@@ -481,9 +532,11 @@ class RoomManager {
     };
 
     room.players.set(player.playerId, player);
+    if (room.party) this.transferHostIfOffline(room.roomCode);
+    party.refresh(room, true);
 
     // 若新真人加入后导致 AI 补位超过空余座位数，自动收缩 aiCount；固定座位数游戏精确补齐
-    if (room.config.gameType === "doudizhu") {
+    if (isThreeSeat(room.config.gameType)) {
       const neededAI = Math.max(0, 3 - room.players.size);
       room.config.fillWithAI = neededAI > 0;
       room.config.aiCount = neededAI;
@@ -517,7 +570,12 @@ class RoomManager {
 
     const humanCount = room.players.size;
     const prevWalletMode = room.config.walletMode || "casual";
+    checkPartyReady(room);
     const nextConfig = this.normalizeConfig(patch, room.config, humanCount);
+    if (room.party) {
+      checkPartyConfig(patch, nextConfig);
+      party.finish(room);
+    }
 
     if (nextConfig.walletMode === "real") {
       for (const p of room.players.values()) {
@@ -555,6 +613,7 @@ class RoomManager {
       }
     });
 
+    party.refresh(room, true);
     room.lastActivityAt = Date.now();
     return room;
   }
@@ -566,6 +625,9 @@ class RoomManager {
       throw new RoomError("NOT_HOST", "只有房主可以返回大厅");
     }
 
+    if (room.party && room.engine && room.engine.state.phase !== "ended" && room.party.hand)
+      throw new RoomError("GAME_IN_PROGRESS", "本局未结束，暂时无法返回大厅");
+    party.finish(room);
     room.status = "lobby";
     room.engine = null;
     room.turnDeadlineTs = null;
@@ -579,7 +641,7 @@ class RoomManager {
       p.ready = true;
     });
 
-    if (room.config.gameType === "doudizhu") {
+    if (isThreeSeat(room.config.gameType)) {
       const neededAI = Math.max(0, 3 - room.players.size);
       room.config.maxSeats = 3;
       room.config.fillWithAI = neededAI > 0;
@@ -591,6 +653,7 @@ class RoomManager {
       room.config.aiCount = neededAI;
     }
 
+    party.refresh(room, true);
     room.lastActivityAt = Date.now();
     return room;
   }
@@ -646,7 +709,13 @@ class RoomManager {
     if (!room) return null;
     const player = room.players.get(playerId);
     if (!player) return null;
+    if (room.party && !player.connected) return room;
     player.connected = false;
+    if (room.party) {
+      player.holdUntil = Date.now() + party.holdMs;
+      this.transferHostIfOffline(roomCode);
+      party.refresh(room);
+    }
     room.lastActivityAt = Date.now();
     return room;
   }
@@ -671,14 +740,25 @@ class RoomManager {
     return { room, previousHostId, newHost: nextHost };
   }
 
-  leaveRoom(roomCode, playerId) {
+  expirePartySeats(room, now = Date.now()) {
+    let changed = false;
+    for (const p of party.waiting(room)) {
+      if (now <= p.holdUntil) continue;
+      this.leaveRoom(room.roomCode, p.playerId, "断线超过 3 分钟");
+      changed = true;
+    }
+    return changed;
+  }
+
+  leaveRoom(roomCode, playerId, reason = "玩家主动退出") {
     const room = this.getRoom(roomCode);
     if (!room) return null;
+    if (room.party && room.players.has(playerId)) party.finish(room, reason);
     const existed = room.players.delete(playerId);
     if (!existed) return null;
 
     if (room.status === "playing" && room.engine) {
-      room.engine.markPlayerLeft(playerId);
+      if (!room.party) room.engine.markPlayerLeft(playerId);
       this.syncChipsFromEngine(room);
     }
 
@@ -698,8 +778,10 @@ class RoomManager {
       nextHost.ready = true;
     }
 
+    if (room.party) return this.returnToLobby(roomCode, room.hostId);
+
     // 固定座位游戏在大厅有人离开时自动补齐 AI
-    if (room.status === "lobby" && room.config.gameType === "doudizhu") {
+    if (room.status === "lobby" && isThreeSeat(room.config.gameType)) {
       const neededAI = Math.max(0, 3 - room.players.size);
       room.config.fillWithAI = neededAI > 0;
       room.config.aiCount = neededAI;
@@ -714,6 +796,7 @@ class RoomManager {
   }
 
   expired(room, now) {
+    if (room.party && party.waiting(room).length) return false;
     const idle = now - room.lastActivityAt;
     if ([...room.players.values()].some(p => p.connected)) return idle >= this.idleRoomTtlMs;
     return idle >= (persistent(room) ? retentionMs : Math.min(this.emptyRoomTtlMs, this.idleRoomTtlMs));
@@ -755,7 +838,8 @@ class RoomManager {
           playerId: human.playerId,
           nickname: human.nickname,
           avatar: human.avatar,
-          accountUsername: human.accountUsername || null,
+          accountUsername: room.party ? null : human.accountUsername || null,
+          ...(room.party ? { member: human.partyMember } : {}),
           cosmetics: human.cosmetics || { avatarFrame: "none", title: "none", titleText: "" },
           isAI: false,
           isHost: human.playerId === room.hostId,
@@ -780,9 +864,9 @@ class RoomManager {
       }
     }
 
-    const allHumansReady = Array.from(room.players.values()).every((p) => p.ready);
+    const allHumansReady = Array.from(room.players.values()).every((p) => p.ready && (!room.party || p.connected));
     const canStart =
-      room.config.gameType === "doudizhu"
+      isThreeSeat(room.config.gameType)
         ? seats.length === 3 && allHumansReady
         : isFourSeat(room.config.gameType)
           ? seats.length === 4 && allHumansReady
@@ -795,6 +879,7 @@ class RoomManager {
       tavernOwner: room.tavernOwner || null,
       tavern: room.tavernSnapshot || null,
       config: { ...room.config },
+      ...(room.party ? { party: party.snapshot(room) } : {}),
       humanCount: room.players.size,
       totalSeated: seats.length,
       canStart,
@@ -822,14 +907,15 @@ class RoomManager {
       throw new RoomError("GAME_IN_PROGRESS", "牌局已经开始");
     }
 
+    checkPartyReady(room, true);
     const serialized = this.serializeRoom(room);
-    if (room.config.gameType === "doudizhu") {
+    if (isThreeSeat(room.config.gameType)) {
       if (serialized.totalSeated !== 3) {
-        throw new RoomError("NOT_ENOUGH_PLAYERS", "斗地主需要恰好 3 名玩家（含 AI 补位）才能开局");
+        throw new RoomError("NOT_ENOUGH_PLAYERS", "三人桌需要恰好 3 名玩家（含 AI 补位）才能开局");
       }
     } else if (isFourSeat(room.config.gameType)) {
       if (serialized.totalSeated !== 4) {
-        throw new RoomError("NOT_ENOUGH_PLAYERS", "四人组队玩法需要恰好 4 名玩家（含 AI 补位）才能开局");
+        throw new RoomError("NOT_ENOUGH_PLAYERS", "四人桌需要恰好 4 名玩家（含 AI 补位）才能开局");
       }
     } else if (serialized.totalSeated < MIN_SEATS) {
       throw new RoomError("NOT_ENOUGH_PLAYERS", "至少需要 2 名玩家（含可选 AI 补位）才能开局");
@@ -917,6 +1003,8 @@ class RoomManager {
           turnTimeoutSec: room.config.turnTimeoutSec,
           players: enginePlayers,
         });
+      } else if (isMahjong(room.config.gameType) || isBluff(room.config.gameType)) {
+        room.engine = new ScriptRoom(room.config.gameType,enginePlayers);
       } else if (room.config.gameType === "bridge") {
         room.engine = new BridgeRoom({players:enginePlayers});
       } else if (room.config.gameType === "guandan") {
@@ -950,6 +1038,7 @@ class RoomManager {
 
     room.handStartChips = preHandChips;
     room.currentHandUid = nextHandUid;
+    party.begin(room);
     room.status = "playing";
     room._deadlinePhaseKey = null;
     room.lastActivityAt = Date.now();
@@ -964,6 +1053,7 @@ class RoomManager {
       throw new RoomError("GAME_NOT_STARTED", "牌局尚未开始");
     }
 
+    checkPartyReady(room);
     const isPayloadObj =
       actionOrPayload !== null && typeof actionOrPayload === "object";
     const action = isPayloadObj ? actionOrPayload.action : actionOrPayload;
@@ -1008,6 +1098,7 @@ class RoomManager {
     const room = this.getRoom(roomCode);
     if (!room || room.status !== "playing" || !room.engine) return null;
 
+    if (party.waiting(room).length) return null;
     const isSimultaneous =
       room.config.gameType === "niuniu" ||
       (typeof room.engine.isSimultaneousPhase === "function" &&
@@ -1095,7 +1186,7 @@ class RoomManager {
     }
 
     if (paired(room.config.gameType)) {
-      const move = room.config.gameType === "bridge" ? room.engine.decision() : suggestGuandan(room.engine.state, turnPlayer);
+      const move = room.config.gameType === "guandan" ? suggestGuandan(room.engine.state, turnPlayer) : room.engine.decision();
       room.engine.applyAction(turnPlayer.playerId, move.action, move);
       room.lastActivityAt = Date.now();
       this.syncChipsFromEngine(room);
@@ -1158,6 +1249,12 @@ class RoomManager {
       throw new RoomError("NOT_HOST", "只有房主可以开启下一手");
     }
 
+    if (room.party) {
+      if (room.engine.state.phase !== "ended") throw new RoomError("GAME_IN_PROGRESS", "请先完成本局");
+      party.finish(room);
+      checkPartyReady(room, true);
+    }
+
     // 关键修复：在调用 engine.startHand()（扣盲注/底注）之前精确快照本手起始筹码
     const preHandChips = {};
     for (const ep of room.engine.state.players) {
@@ -1176,6 +1273,7 @@ class RoomManager {
 
     room.handStartChips = preHandChips;
     room.currentHandUid = nextHandUid;
+    party.begin(room);
     room.lastActivityAt = Date.now();
     this.syncChipsFromEngine(room);
     return room;
@@ -1215,6 +1313,7 @@ class RoomManager {
     const room = this.getRoom(roomCode);
     if (!room || room.status !== "playing" || !room.engine) return null;
 
+    if (party.waiting(room).length) return null;
     const isSimultaneous =
       room.config.gameType === "niuniu" ||
       (typeof room.engine.isSimultaneousPhase === "function" &&
@@ -1251,7 +1350,7 @@ class RoomManager {
       const decision = decideTuolajiAI(room.engine.state, turnPlayer, legal);
       room.engine.applyAction(turnPlayer.playerId, decision.action, decision, decision.speech);
     } else if (paired(room.config.gameType)) {
-      const move = room.config.gameType === "bridge" ? room.engine.decision() : suggestGuandan(room.engine.state, turnPlayer);
+      const move = room.config.gameType === "guandan" ? suggestGuandan(room.engine.state, turnPlayer) : room.engine.decision();
       room.engine.applyAction(turnPlayer.playerId, move.action, move);
     } else if (room.config.gameType === "tractor") {
       const decision = decideTractorAI(room.engine.state, turnPlayer, legal);
@@ -1286,6 +1385,7 @@ class RoomManager {
     if (!room || !room.engine) return null;
     const view = room.engine.getViewForPlayer(viewerPlayerId);
     view.roomCode = room.roomCode;
+    if (room.party) view.party = true;
     if (paired(room.config.gameType)) {
       view.roomSaved = persistent(room) && room.checkpointOK === true;
     }
@@ -1301,7 +1401,7 @@ class RoomManager {
         ...s,
         connected: s.isAI ? true : Boolean(human && human.connected),
         isHost: s.playerId === room.hostId,
-        accountUsername: s.isAI ? null : (human && human.accountUsername) || null,
+        accountUsername: s.isAI || room.party ? null : (human && human.accountUsername) || null,
         cosmetics: s.isAI
           ? { avatarFrame: "none", title: "none", titleText: "" }
           : (human && human.cosmetics) || { avatarFrame: "none", title: "none", titleText: "" },

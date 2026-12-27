@@ -17,7 +17,15 @@ async function main() {
     },
   };
   const source = fs.readFileSync(path.join(__dirname, "../web/js/shared/profileClient.js"));
-  const { ProfileClient: client } = await import("data:text/javascript;base64," + source.toString("base64"));
+  const { ProfileClient: client, cachedSlotClient } = await import("data:text/javascript;base64," + source.toString("base64"));
+  // The offline Compose reader must resolve precisely the same cached account as the game.
+  data.set("wsp_cloud_auth_v2", JSON.stringify({ origin, token: "test", profile: { username: "Ada" } }));
+  assert.equal(cachedSlotClient(origin).getProfile().username, "Ada");
+  assert.equal(cachedSlotClient(origin).isLoggedIn(), true);
+  assert.equal(cachedSlotClient("https://other.example").isLoggedIn(), false);
+  assert.equal(cachedSlotClient("https://other.example").getProfile().username, undefined);
+  data.delete("wsp_cloud_auth_v2");
+  assert.equal(cachedSlotClient(origin).isLoggedIn(), false);
   // Simulate a guest closing and reopening the app with the same local storage.
   const initial = client.getCash();
   await client.reportOfflineHandResult({ gameType: "blackjack", won: true, delta: 25 });

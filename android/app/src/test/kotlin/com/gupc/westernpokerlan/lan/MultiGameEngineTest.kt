@@ -1270,7 +1270,7 @@ class MultiGameEngineTest {
         try {
             val s0 = FakeWsSession()
             mgr.onOpen(s0)
-            assertEquals("2.7.0-android", s0.lastOfType("connected")!!.getJSONObject("payload").getString("serverVersion"))
+            assertEquals(com.gupc.westernpokerlan.BuildConfig.VERSION_NAME + "-android", s0.lastOfType("connected")!!.getJSONObject("payload").getString("serverVersion"))
 
             // Create room with doudizhu (default rob mode)
             mgr.onTextMessage(

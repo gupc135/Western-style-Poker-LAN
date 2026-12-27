@@ -48,11 +48,14 @@ abstract class PartnershipEngine(val type: String, inputs: List<EnginePlayerInpu
     protected var message = ""
     protected var lastEvent = JSONObject()
 
-    init { teamCheck(players.map { it.seatIndex } == (0..3).toList(), "需要四人入座") }
+    init {
+        val seats = if (type == "mahstar") 3 else 4
+        teamCheck(players.map { it.seatIndex } == (0 until seats).toList(), "座位人数不符")
+    }
 
     fun startHand() {
         teamCheck(phase == "idle" || phase == "ended", "请先完成当前对局")
-        val size = if (type == "bridge") 13 else 27
+        val size = when (type) { "bridge" -> 13; "guandan" -> 27; else -> 0 }
         val deck = (0 until size * 4).toMutableList()
         Collections.shuffle(deck, rng)
         players.forEachIndexed { i,p ->

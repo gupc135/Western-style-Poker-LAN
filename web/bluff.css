@@ -1,0 +1,91 @@
+/* High Bluff • brass wheel, ivory dice and an oxblood felt inset */
+#bluff-view.active,#lan-bluff-stage:not(.hidden){display:flex;flex:1;overflow:auto;width:100%;min-height:0;min-width:0;align-items:stretch;overscroll-behavior:contain;color:#fff0d2;font:500 clamp(13px,1.85vw,16px)/1.35 system-ui,sans-serif;--gold:#ffd386;--rim:#d7a25e77;--bone:#ffeabc}
+:is(#bluff-view,#lan-bluff-stage) *{box-sizing:border-box}
+:is(#bluff-view,#lan-bluff-stage) button{font:inherit;font-weight:700;color:inherit;letter-spacing:normal;touch-action:manipulation;cursor:pointer;margin:0;border-radius:10px;border:1px solid var(--rim);padding:8px 12px;background:#251912eb;box-shadow:0 3px 5px #140a0466;min-height:36px}
+:is(#bluff-view,#lan-bluff-stage) button:disabled{opacity:.46;cursor:default}
+:is(#bluff-view,#lan-bluff-stage) button:active:not(:disabled){filter:brightness(1.24)}
+.bf-table,.bf-picker,.bf-sheet{width:min(100%,850px);margin:auto;display:flex;flex-direction:column;gap:clamp(7px,1.7vh,18px);text-align:center;background:radial-gradient(ellipse at 50% 35%,#643125f5,#271512 91%);border:1px solid var(--rim);border-radius:19px;box-shadow:inset 0 0 0 4px #1b0e09,inset 0 0 0 5px #cd965e55,0 9px 25px #0e070780;padding:clamp(11px,2vw,22px);min-width:0;flex:none}
+.bf-picker,.bf-sheet{max-width:620px;padding:clamp(15px,4vw,30px);align-items:center}
+.bf-sheet{align-items:stretch}
+.bf-headline{margin:0;font:900 clamp(32px,6vw,58px)/1.1 var(--sign-type,serif);color:#ffe5ba;text-shadow:0 4px 0 #7c3019}
+.bf-note{display:block;font-size:max(.86em,11px);color:#e4c5a5;line-height:1.45}
+.bf-title{display:block;font-size:clamp(16px,3vw,23px);line-height:1.35;color:#fff0d2;overflow-wrap:anywhere}
+.bf-cap{color:var(--gold);font-weight:800;letter-spacing:.13em;font-size:.94em}
+.bf-choices,.bf-actions,.bf-faces,.bf-bar,.bf-line,.bf-roll,.bf-samples,.bf-hand,.bf-rivals,.bf-center,.bf-showdown{display:flex;align-items:center;justify-content:center;gap:clamp(4px,1.4vw,12px)}
+.bf-choices{width:100%;align-items:stretch}
+:is(#bluff-view,#lan-bluff-stage) .bf-option{background:linear-gradient(135deg,#4f3723,#291a12);flex:1;min-width:0;padding:22px 4px}
+.bf-option .bf-samples{margin:6px 0 18px;gap:0}
+.bf-option .bf-note{margin-top:6px}
+.bf-option .bf-face,.bf-option .bf-die{width:clamp(28px,8vw,53px)}
+.bf-option .bf-samples>*:first-child{transform:rotate(-15deg) translateY(4px)}
+.bf-option .bf-samples>*:last-child{transform:rotate(14deg) translateY(4px)}
+.bf-option .bf-samples>*:nth-child(2){z-index:1}
+.bf-bar,.bf-line{justify-content:space-between}
+.bf-line{padding:7px 4px;border-bottom:1px dashed var(--rim);overflow-wrap:anywhere}
+.bf-rule{margin:0;text-align:left;line-height:1.6}
+.bf-rival{background:#180e0c88;padding:8px 3px;flex:1;min-width:0;border-radius:10px;border:1px solid #be8e613b}
+.bf-rival .bf-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1em;margin-bottom:3px}
+.bf-rival.active{border-color:var(--gold);background:#714222;box-shadow:inset 0 0 10px #ffad451f}
+.bf-rival.out{opacity:.56}
+.bf-play,.bf-controls,.bf-claim,.bf-end,.bf-proof,.bf-penalty{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.8vh,16px);min-width:0}
+.bf-center{width:100%;background:radial-gradient(ellipse at center,#244f42,#142921 85%);padding:clamp(10px,2.5vh,24px) 8px;border:1px solid #a88c51;border-radius:22px;box-shadow:inset 0 0 13px #070a06aa}
+.bf-claim{flex:1;gap:5px}
+.bf-emblem .bf-note{margin-top:4px}
+.bf-wheel{width:clamp(66px,11vw,106px);aspect-ratio:1;position:relative;display:grid;place-items:center;margin:auto;background:radial-gradient(#352214 19%,#ac7137 21%,#dfbd70 43%,#805528 64%,#4e2a17 67%,#241609 69%);border:2px solid #ffd883;border-radius:50%;box-shadow:0 4px 8px #08040388}
+.bf-star{font-size:clamp(13px,2vw,22px);color:var(--gold)}
+.bf-wheel i{position:absolute;width:21%;height:21%;border-radius:50%;transform:rotate(calc(60deg * var(--k))) translateY(-144%);background:#201811;border:1px solid #54371b;box-shadow:inset 0 3px 4px #030202,0 1px 1px #f1c989}
+.bf-wheel i.bf-spent{background:#dcaf6b;box-shadow:inset 0 1px 3px #52331b}
+.bf-penalty .bf-wheel{animation:bf-spin .66s ease-out}
+@keyframes bf-spin{from{transform:rotate(-300deg)}to{transform:rotate(0deg)}}
+.bf-controls{width:100%}
+.bf-hand{padding-top:6px}
+.bf-face,.bf-die{display:grid;place-items:center;color:#362015;border:1px solid #c49d60;border-radius:10%;box-shadow:inset 0 0 0 2px #fff3d4,inset 0 0 0 3px #c69762,0 3px 4px #120b0880;background:linear-gradient(140deg,#fff6d8,#e6cba2)}
+.bf-face{width:clamp(40px,13vw,72px);aspect-ratio: .73;font:900 clamp(21px,5.8vw,37px) Georgia,serif}
+.bf-face.good,.bf-face.fake{color:#ac3123}
+.bf-face.good{box-shadow:0 0 0 2px var(--gold),inset 0 0 0 4px #fff1d3,inset 0 0 0 5px #af6444}
+.bf-die{width:clamp(35px,10vw,55px);aspect-ratio:1;padding:5px;grid-template:repeat(3,1fr)/repeat(3,1fr);border-radius:20%}
+.bf-die i{width:72%;height:72%;border-radius:50%;background:#392219;box-shadow:inset 0 1px 1px #110803}
+.bf-die.lit i{background:#bc3424}
+:is(#bluff-view,#lan-bluff-stage) :is(.bf-card,.bf-pip){padding:0;border:0;background:none;box-shadow:none;min-height:auto}
+:is(#bluff-view,#lan-bluff-stage) .bf-card:disabled{opacity:.93}
+.bf-card.selected{transform:translateY(-7px);outline:3px solid #ffbb3b;outline-offset:1px}
+.bf-pip.chosen{outline:3px solid #ffb330;outline-offset:1px}
+.bf-faces .bf-die{width:clamp(26px,7.6vw,39px);padding:4px}
+.bf-faces .bf-title{font-size:1em;min-width:3em}
+:is(#bluff-view,#lan-bluff-stage) .bf-faces .bf-btn{padding:5px;min-width:28px}
+:is(#bluff-view,#lan-bluff-stage) .bf-gold{color:#321b0c;background:linear-gradient(#ffdf99,#da9648);border-color:#ffd176;min-height:43px}
+:is(#bluff-view,#lan-bluff-stage) .bf-danger{background:linear-gradient(#aa4734,#842719);border-color:#cb7960;min-height:43px}
+:is(#bluff-view,#lan-bluff-stage) .bf-link{font-size:.85em;color:#ffdc90;border:0;min-height:26px;padding:2px 5px;background:#13160955}
+.bf-actions{width:min(100%,460px)}
+.bf-actions button{flex:1}
+.bf-showdown{flex-wrap:wrap;justify-content:space-evenly}
+.bf-penalty,.bf-proof{gap:8px}
+.bf-roll{justify-content:flex-end;margin:3px;gap:4px}
+.bf-roll .bf-note{max-width:90px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.bf-roll .bf-die{width:26px;padding:3px}
+.bf-end .bf-line{width:min(100%,380px)}
+.bf-clock{color:#ffda87;min-width:3em}
+@media(max-height:520px) and (min-width:530px){
+  .bf-table,.bf-sheet,.bf-picker{gap:5px;padding:9px 12px}
+  .bf-play{flex-direction:row;gap:6px}
+  .bf-play .bf-center{width:43%;padding:8px 4px}
+  .bf-play .bf-controls{width:56%;gap:7px}
+  .bf-claim .bf-title{font-size:15px}
+  .bf-emblem .bf-note{display:none}
+  .bf-wheel{width:55px}
+  .bf-hand .bf-face{width:42px}
+  .bf-hand .bf-die{width:35px}
+  .bf-rival{padding:4px;display:flex;align-items:center;justify-content:center;gap:4px}
+  .bf-rival .bf-note{white-space:nowrap}
+  .bf-rival .bf-title{margin:0}
+  .bf-faces{gap:5px}
+  .bf-faces .bf-die{width:27px}
+  .bf-end{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .bf-end .bf-wheel{display:none}
+  .bf-picker .bf-headline{font-size:26px}
+  .bf-picker .bf-cap{display:none}
+  .bf-option .bf-samples{margin:0 0 8px}
+  .bf-option .bf-face,.bf-option .bf-die{width:34px}
+  :is(#bluff-view,#lan-bluff-stage) .bf-option{padding:10px 2px}
+}
+@media(prefers-reduced-motion:reduce){.bf-penalty .bf-wheel{animation:none}}

@@ -1,13 +1,13 @@
 {
   "name": "western-style-poker-lan",
-  "version": "2.7.0",
-  "description": "荒野小镖客 — 局域网多玩法扑克（德州扑克、欢乐斗地主、明牌斗牛、炸金花、拖拉机、升级80分、21点、掼蛋、桥牌、快刀戳指缝、多米诺骨牌），支持同房实时切换玩法、AI 补位与 Android 手机房主",
+  "version": "3.0.0",
+  "description": "荒野小镖客 — 局域网多玩法扑克（德州扑克、欢乐斗地主、明牌斗牛、炸金花、拖拉机、升级80分、21点、掼蛋、桥牌、快刀戳指缝、多米诺骨牌、荒野赌徒、吹牛B、麻将馆），支持同房实时切换玩法、AI 补位与 Android 手机房主",
   "private": true,
   "type": "commonjs",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node engine/engine.test.js && node server/profileStore.test.js && node server/profileClient.test.js && node server/practice.test.js && node server/partnership.test.js && node server/smoke-test.js && node server/economySim.js --check",
+    "test": "node engine/engine.test.js && node server/profileStore.test.js && node server/profileClient.test.js && node server/bgm.test.js && node server/tutorial.test.js && node server/practice.test.js && node server/party.test.js && node server/gambler.test.js && node server/mahjong.test.js && node server/mahjongRoom.test.js && node server/bluff.test.js && node server/partnership.test.js && node server/smoke-test.js && node server/economySim.js --check",
     "test:engine": "node engine/engine.test.js",
     "test:profile": "node server/profileStore.test.js",
     "test:slice": "node server/smoke-test.js",

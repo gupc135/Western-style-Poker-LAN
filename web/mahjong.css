@@ -1,0 +1,106 @@
+#mahjong-view.active,#lan-mahjong-stage:not(.hidden){display:flex;align-items:flex-start;flex:1;overflow:auto;min-height:0;min-width:0;width:100%;padding:4px 0;overscroll-behavior:contain;color:#fff2d2;font:500 clamp(13px,1.9vw,16px)/1.34 system-ui,sans-serif}
+:is(#mahjong-view,#lan-mahjong-stage) *{box-sizing:border-box}
+:is(#mahjong-view,#lan-mahjong-stage) button{font:inherit;font-weight:700;color:inherit;margin:0;cursor:pointer;touch-action:manipulation;letter-spacing:normal}
+:is(#mahjong-view,#lan-mahjong-stage) button:active:not(:disabled){filter:brightness(1.12)}
+:is(#mahjong-view,#lan-mahjong-stage) button:disabled{cursor:default}
+:is(#mahjong-view,#lan-mahjong-stage) small{display:block;font-size:max(.85em,11px);line-height:1.4;color:#c8e4da;font-weight:500}
+:is(#mahjong-view,#lan-mahjong-stage) h2{color:#ffe1a4;font:900 clamp(24px,6vw,34px)/1.3 var(--sign-type,serif);margin:0}
+#lan-mahjong-stage .mj-meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lan-mahjong-stage .mj-sum{overflow-wrap:anywhere}
+#lan-mahjong-stage .mj-timer{color:#ffdc93;min-width:54px;font-size:13px;font-variant-numeric:tabular-nums;text-align:center}
+.lan-game-opt.mj-choice-btn{border-color:#608f82;background:linear-gradient(145deg,#173e36,#102728);color:#d8f7e7}
+.lan-game-opt.mj-choice-btn.active{background:linear-gradient(145deg,#2e6752,#224536);border-color:#ffda84;color:#ffe4a1}
+.lan-game-opt.mj-choice-btn:disabled{opacity:.6}
+.mj-table,.mj-sheet,.mj-picker{display:flex;flex-direction:column;gap:10px;width:min(100%,770px);margin:auto;padding:12px;background:linear-gradient(162deg,#173439,#0c1a25);box-shadow:inset 0 0 0 4px #071824,inset 0 0 0 5px #c7955855;border:1px solid #daaf76;border-radius:16px;text-align:left}
+.mj-picker{width:min(510px,100%);padding:clamp(14px,4vw,30px);text-align:center;background:linear-gradient(#0b1c27a3,#0b1c27f2),url("art/saloon.png") center / cover}
+.mj-picker>small:first-child{letter-spacing:.32em;color:#ffda92!important}
+.mj-subtitle{margin-bottom:6px;color:#f4dfb8}
+.mj-option,.mj-btn,.mj-gold,.mj-hint,.mj-pass,.mj-auto{background:linear-gradient(#294855,#122934);box-shadow:0 2px 3px #0003;border:1px solid #b49368;border-radius:9px;min-height:39px;padding:6px 12px}
+.mj-option{display:flex;gap:14px;align-items:center;padding:14px;background:linear-gradient(135deg,#17463f,#0c252b)}
+.mj-option:nth-of-type(even){background:linear-gradient(130deg,#233b4b,#152331)}
+.mj-option .mj-tile{width:38px;font-size:22px}
+.mj-choice{flex:1;text-align:left}
+.mj-choice strong{font-size:1.26em;color:#ffda92}
+.mj-choice small{margin-top:3px}
+.mj-players{text-align:right}
+.mj-table{padding:8px;gap:7px}
+.mj-felt{display:flex;flex-direction:column;gap:3px;border-radius:12px;background:radial-gradient(ellipse at 50% 55%,#216a57,#0e4d43 56%,#082f30);padding:7px 5px;box-shadow:inset 0 0 20px #031a1cf0;border:1px solid #94734c}
+.mj-seat,.mj-center,.mj-tool,.mj-actions,.mj-sum,.mj-label,.mj-fish,.mj-group,.mj-hand,.mj-tiles,.mj-melds,.mj-prompt{display:flex;align-items:center;gap:5px}
+.mj-seat{width:100%;padding:3px 6px;background:#0d302d8c;border:1px solid transparent;border-radius:7px;text-align:left;min-height:clamp(45px,6.5vh,70px)}
+.mj-seat.acting{border-color:#ecc777;background:#1d342596}
+.mj-meta{width:clamp(73px,21%,118px);text-align:left;align-self:center;flex:none;color:#ffdf9c}
+.mj-seen{flex:1;min-width:0}
+.mj-backs{display:flex;gap:2px;max-width:270px}
+.mj-backs i{flex:1;max-width:17px;aspect-ratio:.75;border-radius:2px;border-top:3px solid #f4e6bc;background:linear-gradient(120deg,#419486,#0c5e5e);box-shadow:inset 0 0 0 1px #7acaac6e,0 2px 1px #042b29}
+.mj-backs:not(:last-child){margin-bottom:4px}
+.mj-backs:not(:last-child) i{height:7px;border-top-width:1px}
+.mj-seat.acting .mj-backs i:last-child{margin-left:5px;box-shadow:inset 0 0 0 1px #ffe1a2}
+.mj-seen>.mj-tiles{margin-top:3px}
+.mj-seen>.mj-tiles .mj-tile{width:clamp(13px,3.5vw,22px);font-size:clamp(9px,2.4vw,14px)}
+.mj-table .mj-river .mj-tiles{flex-wrap:nowrap}
+.mj-table .mj-river .mj-tile{flex-shrink:1;min-width:0}
+.mj-table .mj-prompt{overflow-wrap:anywhere}
+.mj-seen small{font-size:11px!important}
+.mj-center{justify-content:center;gap:13px;padding:7px 0;min-height:clamp(60px,8.5vh,90px)}
+.mj-center strong{color:#ffdfa0}
+.mj-compass{display:grid;place-items:center;color:#ffdb88;font:900 21px Georgia,serif;background:#072a2d;border:2px solid #caa469;border-radius:50%;width:40px;height:40px;box-shadow:0 0 0 3px #0a3836,0 0 0 4px #ebc07365,inset 0 0 0 3px #28594b}
+.mj-tile{width:clamp(20px,3vw,28px);aspect-ratio:.73;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;color:#193448;border-radius:4px;background:linear-gradient(110deg,#fffff7,#f2e6c9);box-shadow:inset 0 1px 2px white,inset 0 -2px 0 #d7b88a,0 2.5px 0 #338574,0 3px 3px #0006;font-family:"Noto Serif CJK SC","Songti SC",serif;font-size:clamp(12px,2.1vw,17px)}
+.mj-tile svg{display:block;width:91%;height:92%}
+.mj-tile i{color:#a8322d;font-style:normal;font-weight:900}
+.mj-tile.honor{font-weight:900}
+.mj-tile.t31{color:#c3271f}
+.mj-tile.t32{color:#006a47}
+.mj-tile .white{width:69%;height:72%;border:2px solid #35578d;border-radius:2px}
+.mj-tiles,.mj-melds{flex-wrap:wrap;gap:4px 2px}
+.mj-river:empty{min-height:1px}
+.mj-river .mj-tile{width:clamp(18px,4.9vw,28px)}
+.mj-center>.mj-tile{font-size:20px;width:31px}
+.mj-tool,.mj-actions{justify-content:center;gap:6px;flex-wrap:wrap}
+.mj-tool button,.mj-actions button{flex:auto}
+.mj-tool button{font-size:13px!important;padding:5px 7px;min-height:34px}
+.mj-prompt{min-height:36px;justify-content:center;color:#fedc98;padding:3px;flex-wrap:wrap;text-align:center}
+.mj-hand{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px 4px;padding:8px 2px 4px;margin:auto;max-width:430px}
+.mj-tileBtn{position:relative;min-width:0;border:0;padding:0;background:transparent;border-radius:6px;transition:transform .13s}
+.mj-tileBtn .mj-tile{width:100%;font-size:clamp(17px,5vw,26px);aspect-ratio:.82;border-radius:5px;box-shadow:inset 0 1px 2px white,inset 0 -2px #d9ba90,0 4px 0 #337f69,0 5px 3px #0008}
+.mj-tileBtn .honor{font-size:clamp(23px,6vw,33px)}
+.mj-tileBtn[aria-pressed=true]{transform:translateY(-7px);outline:2px solid #ffc55f}
+.mj-tileBtn[aria-pressed=true] .mj-tile{background:#ffe2a2}
+.mj-tileBtn.drawn:after,.mj-tileBtn.wild:after{content:"摸";position:absolute;right:-2px;top:-6px;background:#146855;border:1px solid #ffdfa5;border-radius:4px;font:700 10px/1.2 system-ui;padding:0 2px}
+.mj-tileBtn.wild:after{content:"赖";background:#a83429}
+.mj-hand:has(.mj-tileBtn:enabled) .mj-tileBtn:disabled{opacity:.5}
+.mj-actions{margin-top:9px;min-height:36px}
+.mj-actions:empty{display:none}
+:is(#mahjong-view,#lan-mahjong-stage) .mj-gold{background:linear-gradient(#ffdf9a,#d19a48);color:#351e10;box-shadow:0 2px 0 #785225}
+.mj-gold:disabled{opacity:.48}
+.mj-sheet{max-width:545px}
+.mj-sheet p,.mj-entry,.mj-sum{background:#0a1b25a8;padding:10px;border-radius:9px;margin:0;line-height:1.6}
+.mj-ledger{display:grid;gap:5px}
+.mj-sum,.mj-label{justify-content:space-between}
+.mj-sum strong,.mj-label strong,.mj-entry strong{color:#ffdc94}
+.mj-sheet .mj-label{margin-top:4px;border-top:1px dashed #b79369;padding-top:10px}
+.mj-sheet .mj-river{opacity:.85}
+@media(min-width:650px){
+ .mj-hand{grid-template-columns:repeat(14,minmax(0,1fr));max-width:none}
+ .mj-tileBtn .mj-tile{font-size:21px}
+}
+@media(max-height:745px),(max-width:370px){
+ .mj-table{gap:4px}
+ .mj-hand{gap:7px 4px;max-width:338px}
+ .mj-table .mj-backs:not(:last-child){display:none}
+ .mj-seat{min-height:39px;padding:2px 3px}
+ .mj-felt{padding:4px 3px}
+ .mj-center{min-height:48px;padding-block:4px}
+ .mj-prompt{min-height:30px}
+ .mj-actions{margin-top:5px}
+ .mj-tool button{min-height:31px}
+ .mj-picker{gap:8px}
+}
+@media(orientation:landscape) and (max-height:580px) and (min-width:650px){
+ .mj-table{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+ .mj-tool{grid-column:2;grid-row:1}
+ .mj-felt{grid-row:1/3;grid-column:1}
+ .mj-hand{grid-template-columns:repeat(7,minmax(0,1fr));max-width:330px}
+ .mj-controls{grid-row:2;grid-column:2}
+ .mj-seat{min-height:39px}
+ .mj-center{min-height:50px}
+}

@@ -96,6 +96,13 @@
   <link rel="stylesheet" href="frontier.css" />
   <link rel="stylesheet" href="saloon-play.css" />
   <link rel="stylesheet" href="partnership.css" />
+  <link rel="stylesheet" href="gambler.css" />
+  <link rel="stylesheet" href="mahjong.css" />
+  <link rel="stylesheet" href="bluff.css" />
+  <link rel="stylesheet" href="salons.css" />
+  <link rel="stylesheet" href="tutorial.css" />
+  <link rel="stylesheet" href="collectibles.css" />
+  <link rel="stylesheet" href="party.css" />
 </head>
 <body>
   <!-- ===== 网页端电影感西部启动页（Android 原生壳传 shell=android 时自动跳过） ===== -->
@@ -123,6 +130,7 @@
         <h1>荒野小镖客</h1>
         <div class="trail-suits" aria-hidden="true">♠ <b>♥</b> <b>♦</b> ♣</div>
       </header>
+      <button type="button" id="trail-continue" hidden></button>
       <button class="trail-action" id="start-more-toggle" type="button" aria-expanded="false" aria-controls="start-more-list">
         <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11,25 L4,22 L12,4 L24,9 L22,14 M11,26 L15,9 L29,12 L25,29 Z M20,15 L22,20 L18,23 L17,18 Z"/></svg>
         <span>本地游玩</span><span aria-hidden="true">›</span>
@@ -137,11 +145,19 @@
       </button>
       <section class="trail-solo">
         <div class="start-more-list hidden" id="start-more-list">
+          <button type="button" id="learn-open" class="learn-open">新手教程 ›</button>
           <button type="button" id="solo-back">‹　返回主菜单</button>
           <h2>本地游玩</h2>
-          <p class="trail-save-hint">每种玩法独立自动存档。游客存本机，登录后可跨设备续玩。</p>
+          <p class="trail-save-hint">每种玩法自动存档，登录后可跨设备续玩。</p>
+          <section class="trail-library" aria-label="常玩与收藏">
+            <div id="trail-shortcuts"></div>
+            <span id="trail-storage-note" role="status"></span>
+            <details><summary>☆ 管理收藏</summary><div id="trail-pins"></div></details>
+          </section>
           <h3>西部玩法</h3>
           <div class="trail-games">
+            <button id="start-gambler-btn" type="button"><b>✪</b>荒野赌徒<small>弹巢 · 留牌接力</small></button>
+            <button id="start-bluff-btn" type="button"><b>⚄</b>吹牛B<small>暗扣纸牌 · 吹牛骰子</small></button>
             <button id="start-holdem-btn" type="button"><b>♠</b>德州扑克<small>4 / 6 人</small></button>
             <button id="start-bj-btn" type="button"><b>♦</b>经典 21 点<small>分牌 · 加倍</small></button>
             <button id="start-knife-btn" type="button"><b>✦</b>快刀戳指缝<small>节拍 · 连击</small></button>
@@ -149,6 +165,7 @@
           </div>
           <h3>中式与竞技</h3>
           <div class="trail-games">
+            <button id="start-mahjong-btn" type="button"><b>中</b>麻将馆<small>四种桌规 · 听牌</small></button>
             <button id="start-guandan-btn" type="button"><b>♥</b>掼蛋<small>对家 · 进贡升级</small></button>
             <button id="start-bridge-btn" type="button"><b>♠</b>桥牌<small>叫牌 · 定约打牌</small></button>
             <button id="start-ddz-btn" type="button"><b>♣</b>欢乐斗地主<small>抢地主 · 叫分</small></button>
@@ -163,6 +180,31 @@
   </div>
 
   <div id="resume-dialog" role="dialog" aria-modal="true" aria-label="牌局存档" hidden></div>
+  <dialog id="leave-dialog" class="resume-box" aria-labelledby="leave-title" aria-describedby="leave-detail">
+    <small id="leave-game"></small>
+    <h2 id="leave-title"></h2>
+    <p id="leave-detail" aria-live="polite"></p>
+    <div class="leave-actions">
+      <button type="button" id="leave-cancel" autofocus>继续游戏</button>
+      <button type="button" id="leave-confirm" class="gold"></button>
+    </div>
+  </dialog>
+  <button type="button" class="hidden" id="party-hold"></button>
+  <dialog id="party-dialog" aria-labelledby="party-title">
+    <header><h2 id="party-title">聚会战报</h2><button id="party-close" type="button">关闭</button></header>
+    <p id="party-summary"></p>
+    <strong id="party-countdown"></strong>
+    <div id="party-controls"></div>
+    <small>只计桌分，换桌后重新准备。断线保座 3 分钟，超时或主动退出会作废未完成的一局。房主断线自动转让。战报只在当前页面保留。</small>
+    <div id="party-results"></div>
+  </dialog>
+  <dialog id="lan-gifts" class="gift-dialog" aria-labelledby="gift-title">
+    <header><strong id="gift-title">牌桌小礼物</strong><small class="gift-cash"></small></header>
+    <p>全桌可见 · 每次发送消耗随身金币，不影响输赢。联机计时继续。</p>
+    <div class="gift-list"></div>
+    <p class="gift-info" role="status"></p>
+    <footer><button type="button" class="gift-cancel">取消</button><button type="button" class="gift-send" disabled>选择道具</button></footer>
+  </dialog>
   <div class="casino-app">
     <!-- ===== 顶部状态栏（手机横屏自动隐藏，可点左上角悬浮钮唤出） ===== -->
     <button class="landscape-topbar-fab" id="landscape-topbar-fab" type="button" aria-label="展开或收起顶部菜单" title="菜单">
@@ -209,12 +251,31 @@
         <button class="mode-btn" data-mode="blackjack" type="button" role="tab" aria-selected="false">
           <span class="mode-suit">♠</span><span class="mode-text">21点</span>
         </button>
+        <button class="mode-btn" data-mode="mahjong" type="button" role="tab" aria-selected="false">麻将</button>
+        <button class="mode-btn" data-mode="bluff" type="button" role="tab" aria-selected="false">吹牛B</button>
+        <button class="mode-btn" data-mode="gambler" type="button" role="tab" aria-selected="false">荒野赌徒</button>
         <button class="mode-btn" data-mode="knife" type="button" role="tab" aria-selected="false">快刀</button>
         <button class="mode-btn" data-mode="domino" type="button" role="tab" aria-selected="false">多米诺</button>
         <button class="mode-btn" data-mode="guandan" type="button" role="tab" aria-selected="false">掼蛋</button>
         <button class="mode-btn" data-mode="bridge" type="button" role="tab" aria-selected="false">桥牌</button>
       </div>
 
+      <div class="audio-controls" role="group" aria-label="声音与配乐">
+        <button class="icon-btn learn-help" id="learn-table" type="button" title="新手教程" aria-label="新手教程">?</button>
+        <button class="icon-btn" id="sound-toggle-btn" type="button" title="总声音开关" aria-label="切换声音">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-text">音效开</span>
+        </button>
+
+        <button class="icon-btn" id="bgm-toggle-btn" type="button" title="背景音乐开关" aria-label="切换背景音乐">
+          <span id="bgm-icon">🎵</span>
+          <span id="bgm-text">音乐开</span>
+        </button>
+
+        <button class="icon-btn secondary" id="bgm-next-btn" type="button" title="当前风格 · 下一首" aria-label="切歌">
+          ⏭
+        </button>
+      </div>
       <div class="top-stats">
         <div class="stat-pill" title="当前可用筹码">
           <span class="stat-label" id="stat-label-1">联机筹码 STACK</span>
@@ -226,20 +287,8 @@
           <span class="stat-value" id="stat-value-2">2~8人 · LAN</span>
         </div>
 
-        <button class="icon-btn" id="sound-toggle-btn" type="button" title="总声音开关" aria-label="切换声音">
-          <span id="sound-icon">🔊</span>
-          <span id="sound-text">音效开</span>
-        </button>
-
-        <button class="icon-btn" id="bgm-toggle-btn" type="button" title="背景音乐开关（西部酒馆 BGM）" aria-label="切换背景音乐">
-          <span id="bgm-icon">🎵</span>
-          <span id="bgm-text">音乐开</span>
-        </button>
-
-        <button class="icon-btn secondary" id="bgm-next-btn" type="button" title="随机切换下一首西部 BGM" aria-label="切歌">
-          ⏭
-        </button>
-
+        <button class="icon-btn hidden" id="party-open" type="button" aria-label="聚会战报和换桌">聚会</button>
+        <button class="icon-btn hidden" id="lan-gifts-open" type="button" aria-label="牌桌小礼物" title="牌桌小礼物">🎁</button>
         <button class="icon-btn" id="tavern-open-btn" type="button" title="我的西部酒馆：装修、分红、保险柜、徽章陈列">
           🏚️ 酒馆
         </button>
@@ -258,6 +307,9 @@
     <div class="toast-banner" id="toast-banner" role="status" aria-live="polite"></div>
 
     <main class="table-wrapper">
+      <section class="game-view" id="mahjong-view" aria-label="麻将馆"></section>
+      <section class="game-view" id="bluff-view" aria-label="吹牛B"></section>
+      <section class="game-view" id="gambler-view" aria-label="荒野赌徒"></section>
       <section class="game-view" id="knife-view" aria-label="快刀戳指缝"></section>
       <section class="game-view" id="domino-view" aria-label="多米诺骨牌"></section>
       <section class="game-view" id="guandan-view" aria-label="掼蛋牌桌"></section>
@@ -424,6 +476,8 @@
         <div class="lan-alt-stage hidden" id="lan-tractor-stage"></div>
         <div class="lan-alt-stage hidden" id="lan-guandan-stage"></div>
         <div class="lan-alt-stage hidden" id="lan-bridge-stage"></div>
+        <div class="lan-alt-stage hidden" id="lan-bluff-stage" aria-label="联机吹牛B"></div>
+        <div class="lan-alt-stage hidden" id="lan-mahjong-stage" aria-label="联机麻将桌"></div>
 
         <!-- 局域网房间大厅浮层（覆盖于任意玩法牌桌之上） -->
         <div class="lan-lobby-overlay" id="lan-lobby-overlay">
@@ -495,6 +549,12 @@
                         <span>♠ 桥牌</span>
                         <small>定约 · 计墩</small>
                       </button>
+                      <button class="lan-game-opt" type="button" data-game="bluffcard"><span>吹牛B · 纸牌</span><small>4 人 · 积分</small></button>
+                    <button class="lan-game-opt" type="button" data-game="bluffdice"><span>吹牛B · 骰子</span><small>4 人 · 积分</small></button>
+                    <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahclassic"><span>经典麻将</span><small>4 人 · 积分</small></button>
+                      <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahblood"><span>血流成河</span><small>4 人 · 积分</small></button>
+                      <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahred"><span>红中赖子</span><small>4 人 · 积分</small></button>
+                      <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahstar"><span>武汉卡五星</span><small>3 人 · 积分</small></button>
                     </div>
                   </div>
                   <div class="lan-field lan-field-group hidden" id="lan-create-ddz-mode-group">
@@ -514,6 +574,7 @@
                   <div class="lan-ddz-note hidden" id="lan-create-ddz-note">
                     🃏 斗地主固定 3 人桌，空位将自动由智能 AI 补齐，随时开局！
                   </div>
+                  <div class="lan-ddz-note hidden" id="lan-create-mahjong-note"></div>
                   <div class="lan-ddz-note hidden" id="lan-create-tractor-note">
                     🏆 升级、掼蛋和桥牌固定 4 人 2v2 组队桌（座位 1&amp;3 vs 2&amp;4），空位自动由 AI 补齐！
                   </div>
@@ -573,11 +634,16 @@
                     <span>开启空位补 AI 机器人</span>
                     <input type="checkbox" id="lan-create-ai-toggle" checked />
                   </label>
+                  <label id="party-choice" class="hidden">
+                    <input type="checkbox" id="party-create" />
+                    <span><b>聚会房 · 试玩</b><small>凭房号加入，纸牌、骰子和斗地主可换桌。只计桌分，散场看战报。断线保座 3 分钟，暂不支持整场云恢复。</small></span>
+                  </label>
                   <button class="action-btn primary gold" id="lan-create-btn" type="button">创建房间</button>
                 </div>
 
                 <div class="lan-box">
                   <h3>加入朋友房间</h3>
+                  <button class="lan-mini-btn hidden" id="party-last" type="button">上次聚会战报</button>
                   <div class="lan-field">
                     <label for="lan-join-code">4 位房间号</label>
                     <input class="lan-input" id="lan-join-code" type="text" maxlength="4" placeholder="例如：A3K9" style="text-transform: uppercase; letter-spacing: 3px;" />
@@ -612,6 +678,7 @@
                   <div class="lan-tavern-banner hidden" id="lan-room-tavern-banner"></div>
                 </div>
                 <div class="lan-btn-row">
+                  <button class="lan-mini-btn hidden" id="party-lobby" type="button">聚会战报</button>
                   <button class="lan-mini-btn" id="lan-copy-link-btn" type="button">复制邀请链接</button>
                   <button class="lan-mini-btn" id="lan-leave-btn" type="button">退出房间</button>
                 </div>
@@ -655,6 +722,12 @@
                       <span>♠ 桥牌</span>
                       <small>定约 · 计墩</small>
                     </button>
+                    <button class="lan-game-opt" type="button" data-game="bluffcard"><span>吹牛B · 纸牌</span><small>4 人 · 积分</small></button>
+                    <button class="lan-game-opt" type="button" data-game="bluffdice"><span>吹牛B · 骰子</span><small>4 人 · 积分</small></button>
+                    <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahclassic"><span>经典麻将</span><small>4 人 · 积分</small></button>
+                    <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahblood"><span>血流成河</span><small>4 人 · 积分</small></button>
+                    <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahred"><span>红中赖子</span><small>4 人 · 积分</small></button>
+                    <button class="lan-game-opt mj-choice-btn" type="button" data-game="mahstar"><span>武汉卡五星</span><small>3 人 · 积分</small></button>
                   </div>
                 </div>
                 <div class="lan-field lan-field-group hidden" id="lan-cfg-ddz-mode-group">
@@ -674,6 +747,7 @@
                 <div class="lan-ddz-note hidden" id="lan-cfg-ddz-note">
                   🃏 斗地主固定 3 人桌，不足 3 名真人时自动由 AI 补齐。
                 </div>
+                <div class="lan-ddz-note hidden" id="lan-cfg-mahjong-note"></div>
                 <div class="lan-ddz-note hidden" id="lan-cfg-tractor-note">
                   🏆 升级、掼蛋和桥牌固定 4 人 2v2 组队桌（座位 1&amp;3 vs 2&amp;4），不足 4 名真人时自动由 AI 补齐。
                 </div>

@@ -57,17 +57,31 @@ function makeEventId() {
   return `ev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function cachedSession(origin) {
+  const cached = loadJson(STORAGE_AUTH_KEY, null);
+  // Earlier WebView sessions were not tied to a host. Require a fresh login on a custom host.
+  const sameOrigin = cached?.origin === origin ||
+    (!cached?.origin && (origin === DEFAULT_CLOUD_URL || origin === window.location.origin));
+  return sameOrigin && cached ? cached : {};
+}
+
+export function cachedSlotClient(base) {
+  const origin = normalizeOrigin(base);
+  if (!origin) throw new Error("缺少云服地址");
+  const { token, profile } = cachedSession(origin);
+  if (token && profile && !profile.username) throw new Error("无法确认档案归属");
+  const loggedIn = Boolean(token && profile);
+  const username = profile?.username;
+  return { isLoggedIn: () => loggedIn, getApiBase: () => origin, getProfile: () => ({ username }) };
+}
+
 class ProfileClientImpl {
   constructor() {
     this.listeners = new Set();
     this.trustedCloudOrigin = this._resolveInitialCloudOrigin();
-    const cached = loadJson(STORAGE_AUTH_KEY, null);
-    // Earlier WebView sessions were not tied to a host. Require a new login on a custom host.
-    const sameOrigin = cached?.origin === this.trustedCloudOrigin ||
-      (!cached?.origin && (this.trustedCloudOrigin === DEFAULT_CLOUD_URL ||
-        this.trustedCloudOrigin === window.location.origin));
-    this.profile = sameOrigin ? cached?.profile || null : null;
-    this.token = sameOrigin ? cached?.token || "" : "";
+    const cached = cachedSession(this.trustedCloudOrigin);
+    this.profile = cached.profile || null;
+    this.token = cached.token || "";
     this.syncFlight = null;
     this.catalog = null;
     this.requiresAccessCode = false;
@@ -84,8 +98,10 @@ class ProfileClientImpl {
       this.accessCode = window.localStorage.getItem(this._accessKey()) || "";
     } catch {}
     this.guestState = loadJson(STORAGE_LOCAL_GUEST_KEY, { coins: 1000, lastRobDate: "" });
-    this._setupOnlineRetry();
-    this.applyCosmeticsToDom();
+    if (!globalThis.document?.getElementById?.("native-shelf")) {
+      this._setupOnlineRetry();
+      this.applyCosmeticsToDom();
+    }
   }
 
   _resolveInitialCloudOrigin() {

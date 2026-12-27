@@ -440,8 +440,8 @@ class ProfileModalImpl {
     if (!loggedIn) return `<div class="pf-empty">请先在「金库档案」登录云账号，即可购买并装备个人外观。</div>`;
     if (!cat || !cat.cosmetics) return `<div class="pf-empty">正在加载商店物品…</div>`;
     const groups = [
+      { key: "cardBack", label: "🎴 个人牌背 · 永久拥有，仅自己可见" },
       { key: "tableTheme", label: "🃏 个人牌桌主题（可覆盖酒馆桌布）" },
-      { key: "cardBack", label: "🎴 个人牌背皮肤（本地展示）" },
       { key: "avatarFrame", label: "⭕ 联机头像框（全桌可见）" },
       { key: "title", label: "🏷️ 专属称号（全桌可见）" },
     ];
@@ -468,9 +468,9 @@ class ProfileModalImpl {
                   return `
                     <div class="pf-item-card ${isEq ? "equipped" : ""}">
                       <div class="pf-item-top">
-                        ${it.swatch ? `<span class="pf-swatch" style="background:${esc(it.swatch)}"></span>` : `<span class="pf-swatch-tag">${esc(it.text || "无")}</span>`}
+                        ${it.swatch ? `<span class="pf-swatch" data-sample="${esc(it.id)}" style="background:${esc(it.swatch)}"></span>` : `<span class="pf-swatch-tag">${esc(it.text || "无")}</span>`}
                         <div>
-                          <div class="pf-shop-name">${esc(it.name)} <span class="pf-rarity ${esc(it.rarity || "common")}">${esc(it.rarity || "common")}</span></div>
+                          <div class="pf-shop-name">${esc(it.name)} ${it.id.startsWith("back_") ? '<span class="pf-tag-new">上新</span>' : ""} <span class="pf-rarity ${esc(it.rarity || "common")}">${esc(it.rarity || "common")}</span></div>
                           <div class="pf-shop-desc">${esc(it.desc)}</div>
                         </div>
                       </div>

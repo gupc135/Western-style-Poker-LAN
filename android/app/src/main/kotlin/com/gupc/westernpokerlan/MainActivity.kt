@@ -134,14 +134,31 @@ class MainActivity : ComponentActivity() {
     private var openStartMenuHandler: (() -> Unit)? = null
 
     inner class AndroidLanBridge {
+        var pendingSwitch: (() -> Unit)? = null
+
+        @JavascriptInterface
+        fun finishSwitch() {
+            runOnUiThread {
+                val next = pendingSwitch
+                pendingSwitch = null
+                next?.invoke()
+            }
+        }
+
         @JavascriptInterface
         fun getDefaultServerUrl(): String = defaultWsUrl
 
         @JavascriptInterface
         fun getCloudServerUrl(): String = cloudServerUrl
 
+        @Volatile
+        var invitationIp: String = ""
+
         @JavascriptInterface
-        fun getLocalIp(): String = LanStaticHost.getLocalIpv4() ?: "127.0.0.1"
+        fun getLocalIp(): String {
+            val available = LanStaticHost.getLocalIpv4Candidates()
+            return invitationIp.takeIf { it in available } ?: available.firstOrNull() ?: "127.0.0.1"
+        }
 
         @JavascriptInterface
         fun isEmbeddedHostRunning(): Boolean = LanHostService.state.value.isRunning
@@ -243,6 +260,10 @@ private fun PokerAppShell(
     var currentModeLabel by remember { mutableStateOf("局域网德州") }
     var localIpPreview by remember { mutableStateOf(LanStaticHost.getLocalIpv4() ?: "127.0.0.1") }
     var panelExpanded by remember { mutableStateOf(false) }
+    var inviteAddresses by remember { mutableStateOf(emptyList<String>()) }
+    var inviteIp by remember { mutableStateOf("") }
+    var hostRoomCode by remember { mutableStateOf("") }
+    var confirmStopParty by remember { mutableStateOf(false) }
 
     val prefs = remember(context) { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var cloudServerUrl by remember {
@@ -273,9 +294,8 @@ private fun PokerAppShell(
         onSetImmersive(isLandscape && currentScreen == AppScreen.GAME)
     }
 
-    var leaving by remember { mutableStateOf(false) }
     fun finishReturn() {
-        leaving = false
+        bridge.pendingSwitch = null
         localIpPreview = LanStaticHost.getLocalIpv4() ?: "127.0.0.1"
         if (hostState.isRunning) LanHostService.refreshIp(context)
         panelExpanded = false
@@ -284,17 +304,12 @@ private fun PokerAppShell(
     }
 
     fun returnToStartMenu() {
-        if (leaving) return
         val game = webViewRef ?: return finishReturn()
-        leaving = true
-        // The snapshot is already on disk. Give a pending cloud write a chance to finish.
+        // A loaded game owns confirmation and checkpoints. Never time out a player's decision.
         game.evaluateJavascript(
-            "Promise.resolve(window.CasinoShell?.prepareToLeave?.()).finally(() => window.AndroidLanBridge.openStartMenu());void 0",
-            null,
-        )
-        scope.launch {
-            delay(1000L)
-            if (leaving && game === webViewRef) finishReturn()
+            "if (window.CasinoShell) { window.CasinoShell.back(); true } else { false }",
+        ) { handled ->
+            if (handled == "false" && game === webViewRef) finishReturn()
         }
     }
 
@@ -336,14 +351,20 @@ private fun PokerAppShell(
     }
 
     fun navigateWeb(url: String, label: String) {
-        currentModeLabel = label
-        activeUrl = url
         panelExpanded = false
-        if (currentScreen == AppScreen.GAME && webViewRef != null) {
-            webViewRef?.loadUrl(url)
-        } else {
-            currentScreen = AppScreen.GAME
+        val game = webViewRef
+        fun loadDestination() {
+            currentModeLabel = label
+            activeUrl = url
+            if (currentScreen == AppScreen.GAME && game != null) game.loadUrl(url)
+            else currentScreen = AppScreen.GAME
         }
+        if (currentScreen != AppScreen.GAME || game == null) return loadDestination()
+        bridge.pendingSwitch = { if (game === webViewRef) loadDestination() }
+        game.evaluateJavascript(
+            "if (window.CasinoShell) window.CasinoShell.requestAndroidSwitch(); else window.AndroidLanBridge.finishSwitch(); void 0",
+            null,
+        )
     }
 
     fun openOfflineMode(modeParam: String, label: String) {
@@ -370,16 +391,27 @@ private fun PokerAppShell(
         }
     }
 
+    fun enterPhoneHost() {
+        onDefaultWsUrlChange("ws://127.0.0.1:${hostState.port}/ws")
+        navigateWeb("file:///android_asset/web/index.html?mode=lan&shell=android&nosplash=1", "手机房主 · 局域网")
+    }
+
+    fun refreshInviteAddresses() {
+        inviteAddresses = LanStaticHost.getLocalIpv4Candidates()
+        if (inviteIp !in inviteAddresses) inviteIp = inviteAddresses.firstOrNull().orEmpty()
+        localIpPreview = inviteIp.ifEmpty { "127.0.0.1" }
+        if (hostState.isRunning) LanHostService.refreshIp(context)
+    }
+
+    LaunchedEffect(inviteIp) { bridge.invitationIp = inviteIp }
+
     LaunchedEffect(hostState.isRunning, hostState.httpUrl) {
         if (hostState.isRunning) {
+            if (panelExpanded) refreshInviteAddresses()
             localIpPreview = hostState.localIp
             if (pendingNavigateToLocalHost) {
                 pendingNavigateToLocalHost = false
-                onDefaultWsUrlChange("ws://127.0.0.1:${hostState.port}/ws")
-                navigateWeb(
-                    "file:///android_asset/web/index.html?mode=lan&shell=android&nosplash=1",
-                    "手机房主 · 局域网",
-                )
+                enterPhoneHost()
             }
         }
     }
@@ -430,7 +462,6 @@ private fun PokerAppShell(
             AppScreen.GAME -> {
                 when {
                     panelExpanded -> panelExpanded = false
-                    webViewRef?.canGoBack() == true -> webViewRef?.goBack()
                     else -> {
                         returnToStartMenu()
                     }
@@ -551,18 +582,41 @@ private fun PokerAppShell(
         )
     }
 
-    val qrBitmap = remember(hostState.isRunning, hostState.httpUrl) {
-        if (hostState.isRunning && hostState.httpUrl.isNotBlank()) {
-            QrCodeGenerator.generateQrBitmap(hostState.httpUrl, sizePx = 480)
-        } else {
-            null
+    // Only a party on this device can contribute a room code to the hotspot invitation.
+    androidx.compose.runtime.DisposableEffect(panelExpanded, webViewRef, activeUrl, hostState.isRunning) {
+        var live = true
+        hostRoomCode = ""
+        if (panelExpanded && hostState.isRunning) {
+            webViewRef?.evaluateJavascript("window.LanHoldemGame?.localPartyCode?.(${hostState.port})") { raw ->
+                val code = raw.orEmpty().trim('"')
+                if (live && code.matches(Regex("[A-Z0-9]{4}"))) hostRoomCode = code
+            }
         }
+        onDispose { live = false }
+    }
+    val inviteUrl = if (!hostState.isRunning || inviteIp.isBlank()) "" else
+        "http://$inviteIp:${hostState.port}" + if (hostRoomCode.isEmpty()) "" else "/?mode=lan&room=$hostRoomCode"
+    val qrBitmap = remember(panelExpanded, inviteUrl) {
+        if (panelExpanded && inviteUrl.isNotEmpty()) QrCodeGenerator.generateQrBitmap(inviteUrl, sizePx = 480) else null
+    }
+    if (confirmStopParty) {
+        AlertDialog(
+            onDismissRequest = { confirmStopParty = false },
+            title = { Text("停止手机房主？") },
+            text = { Text("停止服务会断开所有人的连接并结束整场聚会。只想暂离时，请返回主菜单并保持热点开启。") },
+            confirmButton = {
+                TextButton(onClick = { confirmStopParty = false; LanHostService.stopHost(context) }) { Text("停止服务") }
+            },
+            dismissButton = { TextButton(onClick = { confirmStopParty = false }) { Text("继续托管") } },
+        )
     }
 
     when (currentScreen) {
         AppScreen.START_MENU -> WesternHome(
             frontier = frontier,
             hosting = hostState.isRunning,
+            onPhoneHost = ::enterPhoneHost,
+            cloudServerUrl = cloudServerUrl,
             onLocalGame = ::openOfflineMode,
             onOnline = { connectToHttpHost(cloudServerUrl, "联机游玩") },
             onTavern = { connectToHttpHost(cloudServerUrl, "我的酒馆", openTavern = true) },
@@ -638,8 +692,7 @@ private fun PokerAppShell(
                                 .background(if (panelExpanded) Color(0x44D4A33B) else Color(0x1FFFFFFF))
                                 .border(1.dp, Color(0x55D4A33B), RoundedCornerShape(8.dp))
                                 .clickable {
-                                    localIpPreview = LanStaticHost.getLocalIpv4() ?: "127.0.0.1"
-                                    if (hostState.isRunning) LanHostService.refreshIp(context)
+                                    if (!panelExpanded) refreshInviteAddresses()
                                     panelExpanded = !panelExpanded
                                 }
                                 .padding(horizontal = 9.dp, vertical = 5.dp),
@@ -732,8 +785,7 @@ private fun PokerAppShell(
                                 .background(Color(0xC81A100A))
                                 .border(1.dp, Color(0x88D4A33B), RoundedCornerShape(999.dp))
                                 .clickable {
-                                    localIpPreview = LanStaticHost.getLocalIpv4() ?: "127.0.0.1"
-                                    if (hostState.isRunning) LanHostService.refreshIp(context)
+                                    refreshInviteAddresses()
                                     panelExpanded = true
                                 }
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -817,7 +869,8 @@ private fun PokerAppShell(
                                     Button(
                                         onClick = {
                                             if (hostState.isRunning) {
-                                                LanHostService.stopHost(context)
+                                                if (hostRoomCode.isNotEmpty()) confirmStopParty = true
+                                                else LanHostService.stopHost(context)
                                             } else {
                                                 requestStartEmbeddedHost()
                                             }
@@ -855,23 +908,27 @@ private fun PokerAppShell(
                                     )
                                 }
 
+                                Text(
+                                    text = "热点聚会 · 先打开系统热点，让朋友接入。开启手机房主后，选吹牛B纸牌、骰子或斗地主，勾选「聚会房」。建好再打开这里分享房号。",
+                                    color = SaloonIvory, fontSize = 12.sp,
+                                )
                                 if (hostState.isRunning) {
+                                    if (inviteAddresses.size > 1) {
+                                        Text("若朋友连不上，请切到热点对应的地址", color = SaloonMuted, fontSize = 12.sp)
+                                        for (ip in inviteAddresses) {
+                                            TextButton(onClick = { inviteIp = ip; copiedFeedback = false }) {
+                                                Text((if (ip == inviteIp) "✓  " else "") + ip,
+                                                    color = if (ip == inviteIp) SaloonGoldBright else SaloonIvory)
+                                            }
+                                        }
+                                    }
                                     HostQrCard(
-                                        httpUrl = hostState.httpUrl,
+                                        httpUrl = inviteUrl,
                                         qrBitmap = qrBitmap,
                                         copiedFeedback = copiedFeedback,
-                                        onCopy = { copyUrlToClipboard(hostState.httpUrl) },
-                                        onRefreshIp = {
-                                            localIpPreview = LanStaticHost.getLocalIpv4() ?: "127.0.0.1"
-                                            LanHostService.refreshIp(context)
-                                        },
-                                        onEnterTable = {
-                                            onDefaultWsUrlChange("ws://127.0.0.1:${hostState.port}/ws")
-                                            navigateWeb(
-                                                "file:///android_asset/web/index.html?mode=lan&shell=android&nosplash=1",
-                                                "手机房主 · 局域网",
-                                            )
-                                        },
+                                        onCopy = { if (inviteUrl.isNotEmpty()) copyUrlToClipboard(inviteUrl) },
+                                        onRefreshIp = ::refreshInviteAddresses,
+                                        onEnterTable = ::enterPhoneHost,
                                     )
                                 } else {
                                     Text(
@@ -964,7 +1021,11 @@ private fun HostQrCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "好友扫码或在浏览器输入以下地址加入牌桌",
+            text = when {
+                httpUrl.isEmpty() -> "尚未找到可分享地址。打开热点或连接 Wi-Fi 后刷新 IP。"
+                "?mode=lan&room=" in httpUrl -> "聚会房 ${httpUrl.substringAfter("room=")} · 朋友扫码后点「加入房间」"
+                else -> "好友扫码打开大厅，再输入房号加入"
+            },
             color = SaloonIvory,
             fontSize = 12.sp,
         )
@@ -997,6 +1058,7 @@ private fun HostQrCard(
         ) {
             Button(
                 onClick = onCopy,
+                enabled = httpUrl.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = SaloonEmerald,
                     contentColor = Color.White,

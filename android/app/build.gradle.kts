@@ -10,8 +10,8 @@ android {
     applicationId = "com.gupc.westernpokerlan"
     minSdk = 26
     targetSdk = 36
-    versionCode = 13
-    versionName = "2.7.0"
+    versionCode = 21
+    versionName = "3.0.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -29,7 +29,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
     shaders = false
   }
 
@@ -67,6 +67,9 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
+
+  // Interpret the packaged Mahjong rules in the phone host service.
+  implementation("org.mozilla:rhino:1.9.2")
 
   // QR Code generation (pure Java, zero extra deps)
   implementation(libs.zxing.core)

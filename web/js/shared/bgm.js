@@ -1,15 +1,5 @@
-/**
- * 双主题零底噪 BGM 播放器（v2.2 西部酒馆 + 中式欢乐斗地主双主题纯净版）
- *
- * 1. 支持 theme = "western"（默认 5 首荒野西部程序化原声）与 theme = "chinese"（3 首经典欢乐斗地主欢快茶馆原声）；
- * 2. 优先探测对应主题外置歌单（western -> audio/bgm/playlist.json；chinese -> audio/bgm/doudizhu/playlist.json），
- *    本地 file:// 协议跳过探测，无缝回退到内置程序化原声随机轮播；
- * 3. 完整保留 v2.1 零底噪音频工程架构：
- *    - 全部接入 SoundEngine.ensureMasterBus() 防削波压缩限幅总线
- *    - 标准 Web Audio Lookahead 调度器（35ms 轮询 / 140ms 硬件时钟预排，卡顿掉帧不爆音补发）
- *    - 无刺耳锯齿/方波毛刺、无 >4kHz 高频白噪、严格防咔哒起音与末尾 linearRampToValueAtTime(0, stopTime) 彻底归零
- */
-
+// Per-room music queues. Bundled MP3s and synthesized tracks share one
+// rotation. Optional custom web playlists still take precedence.
 const NOTE_FREQ = {
   C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98.0, A2: 110.0, Bb2: 116.54, B2: 123.47,
   C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, Fs3: 185.0, G3: 196.0, Ab3: 207.65, A3: 220.0, Bb3: 233.08, B3: 246.94,
@@ -139,7 +129,7 @@ const BUILTIN_CHINESE_TRACKS = [
     title: "欢乐斗地主 · 欢快开局",
     style: "chinese",
     bpm: 126,
-    loopsBeforeSwitch: 6,
+    loopsBeforeSwitch: 4,
     leadVoice: "pipa",
     bass: ["C3", null, "G2", null, "A2", null, "E2", null, "F2", null, "C3", null, "G2", null, "G2", "B2"],
     chord: [
@@ -161,7 +151,7 @@ const BUILTIN_CHINESE_TRACKS = [
     title: "茶馆抢地主 · 喜气洋洋",
     style: "chinese",
     bpm: 120,
-    loopsBeforeSwitch: 6,
+    loopsBeforeSwitch: 4,
     leadVoice: "flute",
     bass: ["G2", null, "D3", null, "E2", null, "B2", null, "C3", null, "G2", null, "D3", null, "D3", "Fs3"],
     chord: [
@@ -183,7 +173,7 @@ const BUILTIN_CHINESE_TRACKS = [
     title: "连胜满堂彩 · 雀神茶社",
     style: "chinese",
     bpm: 130,
-    loopsBeforeSwitch: 6,
+    loopsBeforeSwitch: 4,
     leadVoice: "pipa",
     bass: ["F2", null, "C3", null, "D3", null, "A2", null, "Bb2", null, "F2", null, "C3", null, "C3", "E3"],
     chord: [
@@ -202,7 +192,129 @@ const BUILTIN_CHINESE_TRACKS = [
   },
 ];
 
-const BUILTIN_TRACKS = BUILTIN_WESTERN_TRACKS;
+// Each part is an eighth-note grid. Dots are rests. No samples, network
+// requests or decoding are required for the four offline soundtracks.
+const line = notes => notes.trim().split(/\s+/).map(x=>x==="."?null:x);
+function piece(id,title,style,bpm,bass,chord,melody){
+  return {id,title,style,bpm,bass:line(bass),chord:chord.map(line),melody:line(melody),loopsBeforeSwitch:3};
+}
+const CHIP = piece("dust_mail","风沙驿站 · 8-bit","chip",94,
+  "E2 . . B2 E3 . . B2 C3 . . G2 B2 . D3 .",
+  ["E3 G3 B3","C3 E3 G3","G3 B3 D4","B2 Fs3 B3","E3 B3 D4","C3 G3 E4","A2 C4 E4","B2 Fs3 B3"],
+  `E4 . B3 D4 E4 . . . G4 A4 . G4 E4 . D4 .
+    B3 . D4 . G4 . E4 D4 Fs4 . . . B3 D4 . .
+    E4 . G4 A4 B4 . E4 . C5 . B4 G4 E4 . . .
+    A4 . E4 C4 D4 E4 . G4 Fs4 . D4 B3 E4 . . .`);
+const CLUB_TRACKS = [
+  piece("last_trick","末墩 · 蓝调钢琴","club",81,
+    "D2 . A2 . C3 . E3 . G2 . B2 . D3 . F3 . C3 . G2 . E3 . G3 . A2 . E3 . G3 . E3 .",
+    ["F3 A3 C4 E4","F3 B3 D4 A4","E3 G3 B3 D4","G3 C4 E4","F3 A3 D4 E4","F3 B3 E4","E3 G3 B3 D4","G3 A3 Cs4 E4"],
+    `. . A4 C5 . E5 D5 . . B4 . A4 . G4 F4 .
+      E4 . . . G4 B4 . D5 C5 . A4 . . . G4 .
+      F4 . A4 . C5 . . E5 D5 . B4 . A4 . . G4
+      E4 . . D4 . B3 . D4 E4 . G4 . . . . .`),
+  piece("ink_blue","午夜切牌 · 慢摇","club",74,
+    "F2 . C3 . A2 . E3 . E2 . B2 . G2 . D3 . D2 . A2 . F2 . C3 . G2 . D3 . B2 . G2 .",
+    ["A3 C4 E4","G3 B3 D4","F3 A3 C4","F3 B3 E4"],
+    `C5 . A4 . . E4 G4 . B4 . . A4 G4 . D4 .
+      F4 . . . . A4 G4 E4 D4 . . B3 . D4 E4 .
+      A4 . . C5 E5 . D5 . B4 . G4 . . D4 G4 .
+      F4 . E4 D4 C4 . . A3 B3 . . . . . . .`)
+];
+const JADE_TRACKS = [
+  piece("bamboo_rain","竹影过窗 · 笛与拨弦","jade",72,
+    "D3 . . . . . A2 . G2 . . . . . . .",
+    ["D3 A3 E4","G3 D4 A4","B2 Fs3 A3","D3 A3 D4"],
+    `. . E4 . Fs4 . A4 . B4 . . . A4 . E4 .
+      Fs4 . . E4 D4 . B3 . A3 . . . . . . .
+      D4 . E4 Fs4 . . A4 . D5 . . B4 A4 . . .
+      B4 . A4 . Fs4 E4 . . D4 . . . . . . .`),
+  piece("courtyard","小院听雨 · 轻拨弦","jade",65,
+    "C3 . . . G2 . . . A2 . . . . . . .",
+    ["C3 G3 D4","A2 E3 C4","F3 C4 G4","G2 D3 A3"],
+    `G4 . E4 . . D4 E4 . A4 . . . G4 . E4 .
+      D4 . . C4 . . A3 . G3 . . . C4 D4 . .
+      E4 . . G4 . . D5 . C5 . A4 . G4 . . .
+      A4 . . G4 E4 . D4 . C4 . . . . . . .`)
+];
+const POOLS = {
+  western:[CHIP,...BUILTIN_WESTERN_TRACKS], club:CLUB_TRACKS,
+  chinese:BUILTIN_CHINESE_TRACKS, jade:JADE_TRACKS
+};
+const PLAYLISTS = {western:"audio/bgm/playlist.json",chinese:"audio/bgm/doudizhu/playlist.json"};
+const themeKey = name=>Object.hasOwn(POOLS,name)?name:"western";
+
+
+// Bundle the catalog with the module. Android loads file:///android_asset/
+// pages, where fetching JSON may be blocked even for packaged assets.
+const recording = (file, title, isrc) => ({ file: "audio/bgm/" + file, title, isrc });
+export const ROOM_MUSIC = {
+  western: [
+    recording("western/neo-western.mp3", "Neo Western", "USUAN1100615"),
+    recording("western/dusty-outlaws.mp3", "荒野开场"),
+    recording("western/cattails.mp3", "Cattails", "USUAN1100743"),
+    recording("western/bama-country.mp3", "Bama Country", "USUAN1100359"),
+    recording("western/outlaw-trail.mp3", "荒野追踪 · 8-bit"),
+  ],
+  club: [
+    recording("club/porch-blues.mp3", "Porch Blues", "USUAN1100108"),
+    recording("club/tabletop-shuffle.mp3", "酒馆牌桌"),
+    recording("club/fig-leaf-rag.mp3", "Fig Leaf Rag", "USUAN1100701"),
+    recording("club/porch-swing.mp3", "Porch Swing Days - slower", "USUAN1100715"),
+  ],
+  chinese: [
+    recording("chinese/shenyang.mp3", "Shenyang", "USUAN1600066"),
+    recording("chinese/guzheng-city.mp3", "Guzheng City", "USUAN2100001"),
+    ...BUILTIN_CHINESE_TRACKS.slice(0, 2),
+  ],
+  jade: [
+    recording("jade/ripples.mp3", "Ripples", "USUAN1100691"),
+    recording("jade/ishikari-lore.mp3", "Ishikari Lore", "USUAN1100192"),
+    ...JADE_TRACKS,
+  ],
+};
+
+// Draw without replacement. Keep the remaining indices per room so a new
+// WebView, a reload or an intervening game does not reset the rotation.
+class Rotation {
+  constructor(theme) {
+    this.key = "wsp_bgm_queue_v1_" + theme;
+    try { this.state = JSON.parse(window.localStorage.getItem(this.key)); } catch {}
+  }
+
+  peek(tracks) {
+    const list = tracks.map(t => t.id || t.file);
+    const count = list.length;
+    const signature = JSON.stringify(list);
+    const valid = i => Number.isInteger(i) && i >= 0 && i < count;
+    let s = this.state;
+    if (s?.signature !== signature || !Array.isArray(s.left) ||
+        s.left.length > count || (s.left.length < count && (!valid(s.last) || s.left.includes(s.last))) ||
+        !s.left.every(valid) || new Set(s.left).size !== s.left.length) {
+      s = this.state = { signature, left: [], last: -1 };
+    }
+    if (!s.left.length) {
+      s.left = list.map((_, i) => i);
+      for (let i = count - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [s.left[i], s.left[j]] = [s.left[j], s.left[i]];
+      }
+      // Keep the first song after a reshuffle different from the previous one.
+      if (count > 1 && s.left[count - 1] === s.last) {
+        const j = Math.floor(Math.random() * (count - 1));
+        [s.left[j], s.left[count - 1]] = [s.left[count - 1], s.left[j]];
+      }
+    }
+    return tracks[s.left[s.left.length - 1]];
+  }
+
+  consume() {
+    const s = this.state;
+    if (!s?.left.length) return;
+    s.last = s.left.pop();
+    try { window.localStorage.setItem(this.key, JSON.stringify(s)); } catch {}
+  }
+}
 
 const BGM_PREF_KEY = "wsp_bgm_enabled_v1";
 
@@ -211,12 +323,16 @@ export class BgmPlayer {
     this.sound = soundEngine;
     this.enabled = this.loadPreference();
     this.volume = 0.24;
-    this.theme = "western"; // "western" | "chinese"
-    this.externalTracksByTheme = { western: null, chinese: null };
+    this.theme = "western";
+    this.externalTracksByTheme = { western: null, chinese: null, jade: [], club: [] };
     this.probingByTheme = { western: null, chinese: null };
     this.currentMode = "builtin";
-    this.currentIndex = -1;
+    this.currentTrack = null;
     this.currentTitle = "";
+    this.rotations = Object.fromEntries(Object.keys(ROOM_MUSIC).map(t => [t, new Rotation(t)]));
+    this.failedFiles = new Set();
+    this.pendingDraw = null;
+    this.heardTimer = null;
     this.onTrackChange = null;
 
     this.audioEl = null;
@@ -246,21 +362,21 @@ export class BgmPlayer {
   }
 
   getBuiltinTracks(theme = this.theme) {
-    return theme === "chinese" ? BUILTIN_CHINESE_TRACKS : BUILTIN_WESTERN_TRACKS;
+    return POOLS[themeKey(theme)];
   }
 
   setTheme(theme) {
-    const nextTheme = theme === "chinese" ? "chinese" : "western";
+    const nextTheme = themeKey(theme);
     if (nextTheme === this.theme) return this.theme;
-    this.theme = nextTheme;
-    this.currentIndex = -1;
     const wasActive = this.isPlaying || this.isStarting;
-    if (this.enabled && !this.sound.muted && wasActive) {
-      this.startRandomTrack(true);
-    } else {
-      const tracks = this.getBuiltinTracks(nextTheme);
-      this.currentTitle = tracks[0] ? tracks[0].title : "";
-    }
+    this.stopCurrentEngine();
+    this.releaseMedia();
+    this.pendingDraw = null;
+    this.theme = nextTheme;
+    this.currentTrack = null;
+    this.currentTitle = "";
+    this.currentMode = "builtin";
+    if (wasActive) this.startRandomTrack(true);
     return this.theme;
   }
 
@@ -280,7 +396,7 @@ export class BgmPlayer {
   }
 
   async probeExternalPlaylist(theme = this.theme) {
-    const t = theme === "chinese" ? "chinese" : "western";
+    const t = themeKey(theme);
     if (this.externalTracksByTheme[t] !== null) return this.externalTracksByTheme[t];
     if (typeof window !== "undefined" && window.location && window.location.protocol === "file:") {
       this.externalTracksByTheme[t] = [];
@@ -289,8 +405,7 @@ export class BgmPlayer {
     if (this.probingByTheme[t]) {
       return this.probingByTheme[t];
     }
-    const playlistUrl =
-      t === "chinese" ? "audio/bgm/doudizhu/playlist.json" : "audio/bgm/playlist.json";
+    const playlistUrl = PLAYLISTS[t];
     this.probingByTheme[t] = (async () => {
       try {
         if (typeof fetch !== "function") {
@@ -304,7 +419,12 @@ export class BgmPlayer {
         }
         const data = await res.json();
         const tracks = Array.isArray(data && data.tracks)
-          ? data.tracks.filter((item) => item && typeof item.file === "string" && item.file.trim())
+          ? data.tracks.filter(item => typeof item?.file === "string" && item.file.trim())
+              .map(item => ({
+                title: item.title || item.file,
+                file: /^(?:https?:|\/|audio\/)/i.test(item.file)
+                  ? item.file : playlistUrl.replace("playlist.json", "") + item.file,
+              }))
           : [];
         this.externalTracksByTheme[t] = tracks;
         return tracks;
@@ -316,15 +436,6 @@ export class BgmPlayer {
       }
     })();
     return this.probingByTheme[t];
-  }
-
-  pickNextIndex(total) {
-    if (total <= 1) return 0;
-    let next = Math.floor(Math.random() * total);
-    if (next === this.currentIndex) {
-      next = (next + 1 + Math.floor(Math.random() * (total - 1))) % total;
-    }
-    return next;
   }
 
   ensureBgmBus(ctx) {
@@ -377,86 +488,95 @@ export class BgmPlayer {
 
   /** 在用户首次手势解锁音频后自动启动 BGM（严格防重入） */
   onAudioUnlocked() {
-    if (!this.enabled || this.sound.muted || this.isPlaying || this.isStarting) return;
-    this.startRandomTrack(false);
+    if (this.currentTrack) this.resumePlayback();
+    else if (!this.isPlaying && !this.isStarting) this.startRandomTrack();
   }
 
   async startRandomTrack(notify = false) {
-    if (!this.enabled || this.sound.muted) return;
-    const activeTheme = this.theme;
-    const gen = ++this.playGen;
+    if (!this.enabled || this.sound.muted || globalThis.document?.hidden) return;
+    const theme = this.theme;
+    this.stopCurrentEngine();
+    this.releaseMedia();
+    this.currentTrack = null;
+    const gen = this.playGen;
     this.isStarting = true;
+    const overrides = await this.probeExternalPlaylist(theme);
+    if (gen !== this.playGen) return;
 
-    let ext = [];
-    try {
-      ext = await this.probeExternalPlaylist(activeTheme);
-    } catch {
-      ext = [];
-    }
-
-    if (gen !== this.playGen || activeTheme !== this.theme || !this.enabled || this.sound.muted) {
-      if (gen === this.playGen) this.isStarting = false;
-      return;
-    }
-
-    this.stopCurrentEngine(false);
-
-    if (ext.length > 0) {
-      this.currentMode = "external";
-      this.currentIndex = this.pickNextIndex(ext.length);
-      const item = ext[this.currentIndex];
-      this.currentTitle = item.title || item.file;
-      this.isStarting = false;
-      this.startExternalTrack(item, notify, activeTheme);
-      return;
-    }
-
-    const tracks = this.getBuiltinTracks(activeTheme);
-    this.currentMode = "builtin";
-    this.currentIndex = this.pickNextIndex(tracks.length);
-    const track = tracks[this.currentIndex];
-    this.currentTitle = track.title;
+    const available = t => !t.file || !this.failedFiles.has(t.file);
+    let pool = overrides.filter(available);
+    if (!pool.length) pool = ROOM_MUSIC[theme].filter(available);
+    if (!pool.length) pool = this.getBuiltinTracks(theme);
+    this.pendingDraw = this.rotations[theme];
+    const item = this.pendingDraw.peek(pool);
+    this.currentTrack = item;
+    this.currentTitle = item.title || item.file;
+    this.currentMode = item.file ? "external" : "builtin";
     this.isStarting = false;
-    this.startBuiltinTrack(track, notify, gen);
+    if (item.file) this.startExternalTrack(item, notify, gen);
+    else this.startBuiltinTrack(item, notify, gen);
   }
 
-  startExternalTrack(item, notify, theme = this.theme) {
+  // An unlock gesture may target another table while the lobby is still
+  // visible. Only count the track once audible, or if deliberately skipped.
+  markHeard() {
+    clearTimeout(this.heardTimer);
+    this.pendingDraw?.consume();
+    this.pendingDraw = null;
+  }
+
+  markWhenPlaying(gen) {
+    if (gen !== this.playGen || !this.pendingDraw) return;
+    clearTimeout(this.heardTimer);
+    this.heardTimer = setTimeout(() => {
+      if (gen === this.playGen && this.isPlaying) this.markHeard();
+    }, 450);
+  }
+
+  releaseMedia() {
+    const audio = this.audioEl;
+    if (!audio) return;
+    audio.onended = audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    this.audioEl = null;
+  }
+
+  startExternalTrack(item, notify, gen) {
+    // A delayed error, play rejection or ended event from an older element
+    // must never silence a newer track or skip the next table's first song.
+    const failed = error => {
+      if (gen !== this.playGen) return;
+      if (error?.name === "NotAllowedError") {
+        this.isPlaying = false; // Retry the same song on the next user gesture.
+        return;
+      }
+      this.failedFiles.add(item.file);
+      this.startRandomTrack(notify);
+    };
     try {
       if (!this.audioEl) {
-        this.audioEl = new Audio();
-        this.audioEl.preload = "auto";
-        this.audioEl.addEventListener("ended", () => {
-          if (this.enabled && !this.sound.muted) {
-            this.startRandomTrack(false);
-          }
-        });
-        this.audioEl.addEventListener("error", () => {
-          this.externalTracksByTheme[this.theme] = [];
-          if (this.enabled && !this.sound.muted) {
-            this.startRandomTrack(false);
-          }
-        });
+        const audio = this.audioEl = new Audio();
+        audio.preload = "auto";
+        audio.src = item.file;
+        // Packaged mono masters measure about -20 LUFS before playback.
+        audio.volume = item.file.startsWith("audio/bgm/") ? this.volume * 0.625 : this.volume;
       }
-      const prefix = theme === "chinese" ? "audio/bgm/doudizhu/" : "audio/bgm/";
-      const src =
-        item.file.startsWith("http") || item.file.startsWith("audio/")
-          ? item.file
-          : `${prefix}${item.file}`;
-      this.audioEl.src = src;
-      this.audioEl.volume = Math.min(0.45, this.volume * 1.45);
-      const p = this.audioEl.play();
+      const audio = this.audioEl;
+      audio.onended = () => {
+        if (gen !== this.playGen) return;
+        this.markHeard();
+        this.startRandomTrack();
+      };
+      audio.onerror = failed;
       this.isPlaying = true;
-      if (notify && typeof this.onTrackChange === "function") {
-        this.onTrackChange(this.currentTitle);
-      }
-      if (p && typeof p.catch === "function") {
-        p.catch(() => {
-          this.isPlaying = false;
-        });
-      }
-    } catch {
-      this.externalTracksByTheme[theme] = [];
-      this.startRandomTrack(notify);
+      const started = audio.play();
+      if (started) started.then(() => this.markWhenPlaying(gen), failed);
+      else this.markWhenPlaying(gen);
+      if (notify) this.onTrackChange?.(this.currentTitle);
+    } catch (err) {
+      failed(err);
     }
   }
 
@@ -465,6 +585,30 @@ export class BgmPlayer {
     const melLen = track.melody.length;
     const barIdx = Math.floor(s / 8) % track.chord.length;
     const beatInBar = s % 8;
+
+    if(track.style==="chip"||track.style==="club"||track.style==="jade"){
+      const bass=NOTE_FREQ[track.bass[s%track.bass.length]],lead=NOTE_FREQ[track.melody[s%melLen]];
+      const chord=track.chord[barIdx].map(n=>NOTE_FREQ[n]);
+      const swing=track.style==="club"&&s%2===1?stepSec*.22:0;
+      if(bass)this.playUprightBass(ctx,wetInput,bass,when+swing,stepSec*(track.style==="jade"?3.5:1.7));
+      if(track.style==="chip"){
+        if(lead)this.playChipVoice(ctx,dryInput,lead,when,stepSec*.87);
+        if(beatInBar%2===0)this.playGuitarPluck(ctx,wetInput,chord[beatInBar/2%3],when,.045,.68);
+        if(beatInBar===0||beatInBar===5)this.playWarmWoodTap(ctx,dryInput,when,beatInBar===0);
+      }else if(track.style==="club"){
+        if(beatInBar===1||beatInBar===4)chord.forEach((f,i)=>
+          this.playSaloonPiano(ctx,wetInput,f,when+swing+i*.012,stepSec*1.15,.026));
+        if(lead)this.playSaloonPiano(ctx,wetInput,lead,when+swing,stepSec*2.1,.069);
+        if(beatInBar===2||beatInBar===6)this.playWarmWoodTap(ctx,dryInput,when,false);
+      }else{
+        if(beatInBar===0||beatInBar===5)this.playPipaPluck(ctx,wetInput,chord[beatInBar===0?1:2],when,.042,1.22);
+        if(lead){
+          if(track.id==="bamboo_rain"&&barIdx%2===0)this.playBambooFlute(ctx,wetInput,lead,when,stepSec*1.88);
+          else this.playPipaPluck(ctx,wetInput,lead,when,.078,stepSec*2.6);
+        }
+      }
+      return;
+    }
 
     if (track.style === "chinese") {
       // ===== 中式经典欢乐斗地主编制：跳跃低音 + 轻快琵琶和弦反拍 + 琵琶/竹笛主旋律 + 轻木鱼梆子 =====
@@ -562,7 +706,14 @@ export class BgmPlayer {
       this.isPlaying = false;
       return;
     }
-    this.ensureBgmBus(ctx);
+    const { wetInput, dryInput } = this.ensureBgmBus(ctx);
+    // Match the quieter synthesized tracks to the recordings without
+    // changing the level of card, dice or mahjong effects on the master bus.
+    const trim = { ddz_happy_opening: 2.2, ddz_teahouse_festive: 1.25, bamboo_rain: 1.5, courtyard: 2.2 };
+    const level = this.volume * (trim[track.id] || 1);
+    for (const bus of [wetInput, dryInput]) {
+      bus.gain.setTargetAtTime(level, ctx.currentTime, 0.02);
+    }
 
     const stepSec = 60 / track.bpm / 2; // 八分音符步进（秒）
     const lookaheadSec = 0.14;
@@ -620,6 +771,7 @@ export class BgmPlayer {
     };
 
     scheduler();
+    this.markWhenPlaying(gen);
   }
 
   /** 清脆欢快的琵琶 / 古筝弹拨（三角波基频 + 2/3次正弦泛音 + 干净扫频低通，零毛刺） */
@@ -929,7 +1081,21 @@ export class BgmPlayer {
     osc2.stop(end + 0.018);
   }
 
-  playSaloonPiano(ctx, dest, freq, start, dur) {
+  playChipVoice(ctx,dest,freq,start,dur){
+    // Rounded pulse lead, short release. The pick and bass stay acoustic.
+    const osc=ctx.createOscillator(),lp=ctx.createBiquadFilter(),amp=ctx.createGain();
+    osc.type="square"; osc.frequency.setValueAtTime(freq,start);
+    lp.type="lowpass";lp.frequency.setValueAtTime(Math.min(2350,4.5*freq),start);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(520,freq*1.2),start+dur);
+    amp.gain.setValueAtTime(0,start);
+    amp.gain.linearRampToValueAtTime(.043,start+.009);
+    amp.gain.linearRampToValueAtTime(.025,start+dur*.78);
+    amp.gain.linearRampToValueAtTime(0,start+dur);
+    osc.connect(lp);lp.connect(amp);amp.connect(dest);
+    osc.start(start);osc.stop(start+dur+.01);
+  }
+
+  playSaloonPiano(ctx, dest, freq, start, dur, peak=.072) {
     // 复古酒馆暖色双弦立式钢琴（双微失谐 triangle，彻底移除刺耳方波）
     const end = start + dur;
     [freq * 0.998, freq * 1.0025].forEach((f, i) => {
@@ -944,7 +1110,7 @@ export class BgmPlayer {
       lp.frequency.exponentialRampToValueAtTime(560, end);
 
       g.gain.setValueAtTime(0.0001, start);
-      g.gain.linearRampToValueAtTime(i === 0 ? 0.072 : 0.036, start + 0.01);
+      g.gain.linearRampToValueAtTime(i === 0 ? peak : peak*.5, start + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0008, end - 0.02);
       g.gain.linearRampToValueAtTime(0, end);
 
@@ -978,20 +1144,16 @@ export class BgmPlayer {
     osc.stop(end + 0.01);
   }
 
-  stopCurrentEngine(invalidateGen = true) {
-    if (invalidateGen) {
-      this.playGen += 1;
-      this.isStarting = false;
-    }
+  stopCurrentEngine() {
+    this.playGen++;
+    this.isStarting = false;
     this.isPlaying = false;
-    if (this.synthTimer) {
-      clearTimeout(this.synthTimer);
-      this.synthTimer = null;
-    }
+    clearTimeout(this.synthTimer);
+    clearTimeout(this.heardTimer);
+    this.synthTimer = null;
     if (this.audioEl) {
-      try {
-        this.audioEl.pause();
-      } catch {}
+      this.audioEl.onended = this.audioEl.onerror = null;
+      this.audioEl.pause();
     }
   }
 
@@ -999,26 +1161,25 @@ export class BgmPlayer {
     this.stopCurrentEngine();
   }
 
-  resumePlayback() {
-    if (!this.enabled || this.sound.muted) return;
-    if (this.isPlaying) return;
-    if (this.currentMode === "external" && this.audioEl && this.audioEl.src) {
-      const p = this.audioEl.play();
-      this.isPlaying = true;
-      if (p && typeof p.catch === "function") p.catch(() => { this.isPlaying = false; });
-      return;
+  resumePlayback(notify = false) {
+    if (!this.enabled || this.sound.muted || this.isPlaying || this.isStarting || globalThis.document?.hidden) return;
+    if (!this.currentTrack || this.audioEl?.ended) {
+      this.startRandomTrack(notify);
+    } else if (this.currentTrack.file) {
+      this.startExternalTrack(this.currentTrack, notify, ++this.playGen);
+    } else {
+      this.startBuiltinTrack(this.currentTrack, notify, ++this.playGen);
     }
-    this.startRandomTrack(false);
   }
 
   toggle() {
     this.enabled = !this.enabled;
     this.savePreference();
     if (!this.enabled) {
-      this.stopCurrentEngine(true);
+      this.stopCurrentEngine();
     } else if (!this.sound.muted) {
       this.sound.unlock(false);
-      this.startRandomTrack(true);
+      this.resumePlayback(true);
     }
     return this.enabled;
   }
@@ -1030,6 +1191,7 @@ export class BgmPlayer {
     }
     if (this.sound.muted) return this.currentTitle;
     this.sound.unlock(false);
+    this.markHeard();
     this.startRandomTrack(true);
     return this.currentTitle;
   }
@@ -1043,11 +1205,10 @@ export class BgmPlayer {
   }
 
   getState() {
-    const tracks = this.getBuiltinTracks(this.theme);
     return {
       enabled: this.enabled,
       playing: this.isPlaying,
-      title: this.currentTitle || (tracks[0] ? tracks[0].title : BUILTIN_TRACKS[0].title),
+      title: this.currentTitle,
       mode: this.currentMode,
       theme: this.theme,
     };

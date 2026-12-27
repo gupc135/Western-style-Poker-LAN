@@ -341,13 +341,15 @@ async function run() {
     assert.strictEqual(health.status, 200);
     const healthJson = JSON.parse(health.body);
     assert.strictEqual(healthJson.ok, true);
-    assert.strictEqual(healthJson.version, "2.7.0");
+    assert.strictEqual(healthJson.version, "3.0.0");
     assert.strictEqual(healthJson.requiresAccessCode, false);
     assert.deepStrictEqual(healthJson.limits, { minSeats: 2, maxSeats: 8 });
 
     const roomsEmpty = await httpGet(`${baseUrl}/api/rooms`);
     assert.strictEqual(roomsEmpty.status, 200);
-    assert.deepStrictEqual(JSON.parse(roomsEmpty.body), { ok: true, rooms: [] });
+    assert.deepStrictEqual(JSON.parse(roomsEmpty.body), {
+      ok: true, rooms: [], partyVersion: 1, partyModes: ["bluffcard", "bluffdice", "doudizhu"],
+    });
 
     const badUrl = await httpGet(`${baseUrl}/%E0%A4%A`);
     assert.strictEqual(badUrl.status, 400, "非法百分号编码路径必须返回 400 而不崩服");
